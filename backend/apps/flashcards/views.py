@@ -1,7 +1,6 @@
 import asyncio
 import json
 import logging
-import httpx
 from time import perf_counter
 from django.core.cache import cache
 from django.http import JsonResponse
@@ -23,9 +22,14 @@ from .serializers import (
     ExplainFlashcardRequestSerializer,
     UpdateFlashcardRequestSerializer,
 )
-from apps.core.async_client import call_fastapi, build_fastapi_headers
+from apps.core.ai_engine import APIIntegrationError
+from . import services
 
 logger = logging.getLogger(__name__)
+
+# Upper bound on a whole request, including provider fallbacks and JSON repair.
+GENERATE_TIMEOUT_SECONDS = 60
+EXPLAIN_TIMEOUT_SECONDS = 40
 
 
 async def _record_ai_latency(feature: str, duration_ms: int) -> None:
@@ -125,42 +129,33 @@ async def generate_flashcards(request):
         payload = serializer.validated_data
 
         _t0 = perf_counter()
-        resp = await call_fastapi(
-            "POST",
-            "/flashcards/generate",
-            timeout=30,
-            headers=build_fastapi_headers(),
-            json={
-                "subject": payload["subject"],
-                "text": payload["text"],
-                "prompt": payload.get("prompt", ""),
-                "num_cards": payload["num_cards"],
-                "difficulty": payload["difficulty"],
-            },
+        result = await asyncio.wait_for(
+            services.generate_flashcards(
+                subject=payload["subject"],
+                text=payload["text"],
+                prompt=payload.get("prompt", ""),
+                num_cards=payload["num_cards"],
+                difficulty=payload["difficulty"],
+            ),
+            timeout=GENERATE_TIMEOUT_SECONDS,
         )
         asyncio.create_task(_record_ai_latency('flashcards', int((perf_counter() - _t0) * 1000)))
-        resp.raise_for_status()
-        result = resp.json()
-
-        if not isinstance(result, dict):
-            logger.error("Unexpected flashcards/generate response type: %s", type(result).__name__)
-            return JsonResponse({"error": "Invalid response from AI service"}, status=502)
 
         return JsonResponse(result)
 
-    except httpx.TimeoutException:
+    except asyncio.TimeoutError:
         return JsonResponse({"error": "Flashcard generation timed out"}, status=504)
-    except httpx.HTTPStatusError as exc:
-        logger.warning("Flashcards upstream HTTP error: %s", exc)
+    except services.FlashcardGenerationError as exc:
+        logger.warning("Flashcards provider returned invalid output: %s", exc)
+        return JsonResponse({"error": str(exc)}, status=502)
+    except APIIntegrationError as exc:
+        logger.warning("Flashcards provider unavailable: %s", exc)
         return JsonResponse({"error": "Flashcard generation service is unavailable"}, status=503)
-    except httpx.RequestError as exc:
-        logger.warning("Flashcards upstream request error: %s", exc)
-        return JsonResponse({"error": "Unable to reach flashcard generation service"}, status=503)
     except Exception:
         logger.exception("Unexpected error in generate_flashcards")
         return JsonResponse({"error": "Failed to generate flashcards"}, status=500)
-          
-        
+
+
 @csrf_exempt
 @require_POST
 def save_flashcard_deck(request):
@@ -410,38 +405,25 @@ async def explain_flashcard(request):
             question = payload["question"]
             answer = payload["answer"]
 
-        # Fetch explanation from AI service
-        resp = await call_fastapi(
-            "POST",
-            "/flashcards/explain",
-            timeout=40,
-            headers=build_fastapi_headers(),
-            json={
-                "question": question,
-                "answer": answer,
-            },
+        explanation = await asyncio.wait_for(
+            services.explain_flashcard(question=question, answer=answer),
+            timeout=EXPLAIN_TIMEOUT_SECONDS,
         )
-        resp.raise_for_status()
-        result = resp.json()
-
-        if not isinstance(result, dict):
-            logger.error("Unexpected flashcards/explain response type: %s", type(result).__name__)
-            return JsonResponse({"error": "Invalid response from AI service"}, status=502)
 
         # Cache the explanation if card_id was provided
-        if card_id and "explanation" in result:
-            card.explanation = result["explanation"]
+        if card_id:
+            card.explanation = explanation
             await sync_to_async(card.save)(update_fields=["explanation"])
 
-        return JsonResponse(result)
-    except httpx.TimeoutException:
+        return JsonResponse({"explanation": explanation, "fallback_used": False})
+    except asyncio.TimeoutError:
         return JsonResponse({"error": "Flashcard explanation timed out"}, status=504)
-    except httpx.HTTPStatusError as exc:
-        logger.warning("Flashcards explain upstream HTTP error: %s", exc)
+    except services.FlashcardGenerationError as exc:
+        logger.warning("Flashcards explain provider returned nothing: %s", exc)
+        return JsonResponse({"error": str(exc)}, status=502)
+    except APIIntegrationError as exc:
+        logger.warning("Flashcards explain provider unavailable: %s", exc)
         return JsonResponse({"error": "Flashcard explanation service is unavailable"}, status=503)
-    except httpx.RequestError as exc:
-        logger.warning("Flashcards explain upstream request error: %s", exc)
-        return JsonResponse({"error": "Unable to reach flashcard explanation service"}, status=503)
     except Exception:
         logger.exception("Unexpected error in explain_flashcard")
         return JsonResponse({"error": "Failed to explain flashcard"}, status=500)
