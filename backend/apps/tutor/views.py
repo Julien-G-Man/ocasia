@@ -256,13 +256,14 @@ class TutorQuizFromAgentView(APIView):
         topic = data["topic"].strip()
 
         from apps.tutor.agent.tools.content import generate_quiz
+        from apps.tutor.agent.tools.performance import quiz_difficulty_for
 
         try:
             quiz_data = dict(async_to_sync(generate_quiz)(
                 subject=topic,
                 num_mcq=int(data.get("num_questions", 10)),
                 num_short=0,
-                difficulty="medium",
+                difficulty=quiz_difficulty_for(request.user.id, topic),
             ))
         except ValueError as exc:
             return Response({"error": str(exc)}, status=400)
