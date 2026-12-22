@@ -6,11 +6,10 @@ import RichTextRenderer from '../../utils/richTextRenderer';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faListUl } from '@fortawesome/free-solid-svg-icons';
 import './Quiz.css';
-import djangoApi, { DJANGO_HEALTH_ENDPOINT, FASTAPI_HEALTH_ENDPOINT } from '../../services/api';
+import djangoApi, { DJANGO_HEALTH_ENDPOINT } from '../../services/api';
 
 const pingServers = () => {
     fetch(DJANGO_HEALTH_ENDPOINT).catch(() => {});
-    fetch(FASTAPI_HEALTH_ENDPOINT).catch(() => {});
 };
 
 const Quiz = () => {

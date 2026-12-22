@@ -4,7 +4,7 @@ import "./App.css";
 import { GoogleOAuthProvider } from "@react-oauth/google";
 import { ThemeProvider } from "./context/ThemeContext";
 import { AuthProvider, useAuth } from "./context/AuthContext";
-import { DJANGO_WARMUP_ENDPOINT, FASTAPI_HEALTH_ENDPOINT } from "./services/api";
+import { DJANGO_WARMUP_ENDPOINT } from "./services/api";
 import Home from "./pages/Home/Home";
 import About from "./pages/About/About";
 import Login from "./pages/Login/Login";
@@ -87,10 +87,7 @@ function ClashShareRedirect() {
 function App() {
   useEffect(() => {
     const wakeServices = async () => {
-      await Promise.allSettled([
-        fetch(DJANGO_WARMUP_ENDPOINT, { method: "GET", credentials: "omit" }),
-        fetch(FASTAPI_HEALTH_ENDPOINT, { method: "GET", credentials: "omit" }),
-      ]);
+      await fetch(DJANGO_WARMUP_ENDPOINT, { method: "GET", credentials: "omit" }).catch(() => {});
     };
 
     wakeServices();
