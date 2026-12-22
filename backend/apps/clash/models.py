@@ -31,7 +31,7 @@ class ClashRoom(models.Model):
     )
     subject = models.CharField(max_length=200)
     difficulty = models.CharField(max_length=20, default='medium')
-    questions = models.JSONField(default=list)       # MCQ list from FastAPI
+    questions = models.JSONField(default=list)       # MCQ list from the quiz service
     num_questions = models.PositiveIntegerField()
     time_per_question = models.PositiveIntegerField(default=DEFAULT_TIME_PER_QUESTION)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=WAITING)
