@@ -24,6 +24,8 @@ on:
           - all
           - tutor
           - quiz
+          - flashcards
+          - clash
 
 jobs:
   test:
@@ -75,7 +77,7 @@ jobs:
           APP: ${{ inputs.app || 'all' }}
         run: |
           if [ "$APP" = "all" ]; then
-            python tests/run.py tutor quiz
+            python tests/run.py tutor quiz flashcards clash
           else
             python tests/run.py "$APP"
           fi

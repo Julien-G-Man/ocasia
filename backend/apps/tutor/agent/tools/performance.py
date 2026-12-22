@@ -70,6 +70,29 @@ def _load_performance(user_id: int) -> tuple[bool, dict | None]:
     }
 
 
+def quiz_difficulty_for(user_id: int, topic: str) -> str:
+    """Pick a quiz difficulty from the student's history with this topic."""
+    try:
+        _found, performance = _load_performance(user_id)
+    except Exception:
+        logger.exception("Could not load performance for user_id=%s", user_id)
+        return "medium"
+    if not performance:
+        return "medium"
+
+    topic = topic.lower()
+    for name, accuracy, _questions in performance["all_topics"]:
+        name = name.lower()
+        if name in topic or topic in name:
+            # Weak and strong topics both get harder practice.
+            return "medium" if 60 <= accuracy < 80 else "hard"
+
+    average = performance["avg_score"]
+    if average >= 80:
+        return "hard"
+    return "medium" if average >= 60 else "easy"
+
+
 async def get_user_performance(user_id: int | None = None) -> dict:
     """Fetch the signed-in student's live quiz performance snapshot.
 

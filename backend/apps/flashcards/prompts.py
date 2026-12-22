@@ -45,3 +45,17 @@ Preserve its content; do not add new cards. Return JSON only.
 
 Malformed response:
 {bad_response}"""
+
+
+def build_explain_prompt(question: str, answer: str) -> str:
+    return f"""A student failed a flashcard.
+
+Question:
+{question}
+
+Correct Answer:
+{answer}
+
+Explain this concept clearly in 3 short sentences like a tutor helping a beginner.
+
+{FORMATTING_GUIDELINES}"""

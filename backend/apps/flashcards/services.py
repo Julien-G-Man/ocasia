@@ -6,7 +6,11 @@ import re
 
 from apps.core.ai_engine import ai_client
 from apps.core.ai_engine.utils import _coerce_text, _extract_json_substring
-from apps.flashcards.prompts import build_flashcards_prompt, build_flashcards_repair_prompt
+from apps.flashcards.prompts import (
+    build_explain_prompt,
+    build_flashcards_prompt,
+    build_flashcards_repair_prompt,
+)
 
 logger = logging.getLogger(__name__)
 _CARD_WRAPPER_KEYS = ("cards", "flashcards", "items", "data", "results", "questions")
@@ -74,7 +78,7 @@ async def generate_flashcards(
 
     raw = await ai_client.generate_text(
         build_flashcards_prompt(
-            subject=subject, text=text[:16_000], num_cards=num_cards,
+            subject=subject, text=text, num_cards=num_cards,
             difficulty=difficulty, additional_instructions=prompt[:1500],
         ),
         max_tokens=1200,
@@ -92,3 +96,14 @@ async def generate_flashcards(
     if not cards:
         raise FlashcardGenerationError("AI returned an invalid flashcards format.")
     return {"cards": cards, "fallback_used": False}
+
+
+async def explain_flashcard(*, question: str, answer: str) -> str:
+    """Explain a missed flashcard in a few beginner-friendly sentences."""
+    raw = await ai_client.generate_text(
+        build_explain_prompt(question, answer), max_tokens=200, timeout=30
+    )
+    explanation = _coerce_text(raw)
+    if not explanation:
+        raise FlashcardGenerationError("AI returned an empty explanation.")
+    return explanation

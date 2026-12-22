@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 
@@ -10,10 +11,15 @@ from django.views.decorators.http import require_http_methods
 from rest_framework.authentication import TokenAuthentication
 from rest_framework.exceptions import AuthenticationFailed
 
-from apps.core.async_client import call_fastapi, build_fastapi_headers
+from apps.core.ai_engine import APIIntegrationError
+from apps.quiz.services import generate_quiz
 from .models import ClashRoom, ClashParticipant, MAX_PARTICIPANTS, VALID_TIME_OPTIONS
 
 logger = logging.getLogger(__name__)
+
+# The quiz service generates at most 30 MCQs per request.
+MAX_QUESTIONS = 30
+GENERATE_TIMEOUT_SECONDS = 120
 
 
 async def _authenticate(request):
@@ -36,7 +42,7 @@ async def _authenticate(request):
 async def create_clash(request):
     """
     Create a Clash room.
-    Generates MCQ questions via FastAPI, saves the room, adds host as first participant.
+    Generates MCQ questions with the quiz service, saves the room, adds host as first participant.
     """
     user, err = await _authenticate(request)
     if err:
@@ -57,7 +63,7 @@ async def create_clash(request):
         return JsonResponse({"detail": "Subject is required."}, status=400)
     if difficulty not in ("easy", "medium", "hard"):
         difficulty = "medium"
-    num_questions = max(5, min(num_questions, 50))
+    num_questions = max(5, min(num_questions, MAX_QUESTIONS))
     if time_per_question not in VALID_TIME_OPTIONS:
         time_per_question = 20
 
@@ -71,29 +77,23 @@ async def create_clash(request):
         )
 
     try:
-        fastapi_resp = await call_fastapi(
-            "POST",
-            "/quiz/",
-            json={
-                "subject": subject,
-                "study_text": study_text,
-                "num_mcq": num_questions,
-                "num_short": 0,
-                "difficulty": difficulty,
-                "source_type": "text",
-            },
-            headers=build_fastapi_headers(),
-            timeout=120.0,
+        quiz_data = await asyncio.wait_for(
+            generate_quiz(
+                subject=subject,
+                study_text=study_text,
+                difficulty=difficulty,
+                num_mcq=num_questions,
+                num_short=0,
+            ),
+            timeout=GENERATE_TIMEOUT_SECONDS,
         )
-    except Exception as exc:
-        logger.error("FastAPI quiz generation failed for Clash: %s", exc)
+    except ValueError as exc:
+        logger.warning("Clash quiz generation returned invalid output: %s", exc)
+        return JsonResponse({"detail": "Question generation failed."}, status=502)
+    except (APIIntegrationError, asyncio.TimeoutError) as exc:
+        logger.error("Clash quiz generation unavailable: %r", exc)
         return JsonResponse({"detail": "Quiz service unavailable. Try again."}, status=503)
 
-    if fastapi_resp.status_code != 200:
-        logger.error("FastAPI /quiz/ returned %s", fastapi_resp.status_code)
-        return JsonResponse({"detail": "Question generation failed."}, status=502)
-
-    quiz_data = fastapi_resp.json()
     questions = quiz_data.get("mcq_questions", [])[:num_questions]
 
     if not questions:
