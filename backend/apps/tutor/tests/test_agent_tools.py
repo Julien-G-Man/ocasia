@@ -63,12 +63,18 @@ class UserPerformanceToolTests(SimpleTestCase):
 
 
 class LibraryMaterialsToolTests(SimpleTestCase):
+    def test_library_tool_takes_no_search_words(self):
+        # An exact-phrase search hid related books; the model picks from the full list.
+        tool = next(tool for tool in get_tools() if tool.name == "list_library_materials")
+        self.assertEqual(tool.args, {})
+
     @patch("apps.tutor.agent.tools.library._query_materials")
     async def test_formats_materials_with_links(self, query):
         query.return_value = [
             SimpleNamespace(
                 id=1,
                 title="Calculus Notes",
+                description="Limits and derivatives",
                 subject="mathematics",
                 original_filename="calculus.pdf",
                 file_url="https://res.cloudinary.com/demo/raw/upload/calculus.pdf",
@@ -77,7 +83,7 @@ class LibraryMaterialsToolTests(SimpleTestCase):
             ),
         ]
 
-        result = await list_library_materials(query="calculus")
+        result = await list_library_materials()
 
         self.assertEqual(result["count"], 1)
         material = result["materials"][0]

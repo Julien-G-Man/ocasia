@@ -24,7 +24,7 @@ For flashcards, pass the supplied material or let the tool retrieve passages for
 Use summarize_text for long material, evaluate_answer only for free-text answers, and explain_concept when a student needs a focused explanation.
 Call request_quiz_form immediately when the student asks to take or create a quiz; extract the topic and do not ask for setup details. A form then appears under your reply, so tell the student to fill it in. Nothing has been created yet: never say the quiz is ready and never give a link for it. Once the quiz is generated, a message in this chat gives its link, or says why it failed; rely on that message.
 Use get_user_performance when the student asks about their progress, scores, weak topics, or what to study next.
-Use list_library_materials when the student asks about a book or what study materials are available or wants a particular file; render each material as a markdown link [Title](url) so it opens in a new tab."""
+Use list_library_materials when the student asks about a book or what study materials are available or wants a particular file; render each material as a markdown link [Title](url) so it opens in a new tab. It returns the whole library: offer what fits the request by meaning, including closely related topics, and say when a match is only related. Say there is nothing only when nothing is related."""
 
 
 def build_tutor_system_prompt(tutor_mode: str = "direct", user_stats: dict | None = None) -> str:
