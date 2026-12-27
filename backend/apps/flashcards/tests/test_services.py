@@ -24,6 +24,14 @@ class FlashcardServiceTests(SimpleTestCase):
         self.assertIn("END-OF-NOTES", generate_text.await_args.args[0])
 
     @patch(GENERATE_TEXT, new_callable=AsyncMock)
+    async def test_a_large_deck_gets_more_room_for_the_reply(self, generate_text):
+        generate_text.return_value = '[{"question": "Q", "answer": "A"}]'
+
+        await generate_flashcards(text="a" * 100, subject="Maths", num_cards=25)
+
+        self.assertEqual(generate_text.await_args.kwargs["max_tokens"], 2000)
+
+    @patch(GENERATE_TEXT, new_callable=AsyncMock)
     async def test_explains_a_card(self, generate_text):
         generate_text.return_value = "  Chlorophyll absorbs light.  "
 

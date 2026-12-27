@@ -76,12 +76,13 @@ async def generate_flashcards(
     difficulty = str(difficulty or "").lower()
     difficulty = difficulty if difficulty in {"beginner", "intermediate", "exam"} else "intermediate"
 
+    token_budget = max(1200, num_cards * 80)  # 25 cards with maths overrun 1200
     raw = await ai_client.generate_text(
         build_flashcards_prompt(
             subject=subject, text=text, num_cards=num_cards,
             difficulty=difficulty, additional_instructions=prompt[:1500],
         ),
-        max_tokens=1200,
+        max_tokens=token_budget,
         timeout=30,
     )
     cards = _normalize_cards(_parse_response(raw), num_cards)
@@ -89,7 +90,7 @@ async def generate_flashcards(
         logger.warning("Flashcard provider returned invalid output; attempting one repair.")
         repaired = await ai_client.generate_text(
             build_flashcards_repair_prompt(_coerce_text(raw)[:6000]),
-            max_tokens=1200,
+            max_tokens=token_budget,
             timeout=30,
         )
         cards = _normalize_cards(_parse_response(repaired), num_cards)
