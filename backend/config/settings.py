@@ -192,6 +192,13 @@ if DEBUG:
             }
         }
     }
+
+    # A hosted development database, such as a Neon branch, replaces the local one.
+    # Its own name, so that debug mode never picks up the production DATABASE_URL.
+    if os.getenv("DEV_DATABASE_URL"):
+        import dj_database_url
+
+        DATABASES["default"] = dj_database_url.parse(os.environ["DEV_DATABASE_URL"])
     
 # Add Token authentication to REST framework
 REST_FRAMEWORK = {

@@ -30,3 +30,6 @@ graphify-out/
 
 # Runtime logs
 backend/out.txt
+
+# Neon CLI project link
+.neon

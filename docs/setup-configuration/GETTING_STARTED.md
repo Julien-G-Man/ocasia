@@ -23,6 +23,9 @@ POSTGRES_DB_USER=postgres
 POSTGRES_DB_PASSWORD=postgres
 POSTGRES_HOST=localhost
 POSTGRES_PORT=5432
+# Or, instead of the POSTGRES_* values, a hosted development database. The tutor
+# needs pgvector, which Neon has built in.
+# DEV_DATABASE_URL=postgresql://user:password@host/dbname?sslmode=require
 OPENAI_API_KEY=sk-...
 CORS_ALLOWED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
 CSRF_TRUSTED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
