@@ -23,7 +23,6 @@ performance tracking. Built by students at KNUST, Ghana.
 | Payments | Paystack | Donation payment processing — initiate, verify, webhook |
 | File storage | Cloudinary | Material images and uploaded files — served via Cloudinary CDN |
 | Hosting | Render (Django), Vercel (React) | Production deployment |
-| Legacy (retiring) | `chatbot` app | Still mounted at `/api/chat/*` and `/api/chatbot/history/`, but no active frontend feature calls it |
 
 ## Start Here
 
@@ -53,8 +52,7 @@ Browser
                                                   └── Upstash Redis (channel layer)
 ```
 
-Legacy code only: the `chatbot` app remains as unused legacy code. All quiz AI work now
-runs in-process inside Django.
+All AI work runs in-process inside Django.
 
 ## Local Development
 
@@ -83,7 +81,7 @@ cd backend
 python tests/run.py --list          # discover app suites
 python tests/run.py quiz            # run one app
 python tests/run.py tutor quiz      # run several
-python tests/run.py quiz --keep     # reuse the test database between runs
+python tests/run.py quiz --keepdb   # reuse the test database between runs
 ```
 
 ### Patterns
@@ -106,11 +104,11 @@ python tests/run.py quiz --keep     # reuse the test database between runs
 
 ### CI and deploy gate
 
-`.github/workflows/backend-tests.yml` runs the `tutor` and `quiz` suites on pushes and PRs
-that touch `backend/**`, `ai_service/**`, `render.yaml`, or the workflow itself. It uses a
-`pgvector/pgvector:pg17` Postgres service, applies migrations, then runs `tests/run.py tutor quiz`.
+`.github/workflows/backend-tests.yml` runs the `tutor`, `quiz`, `flashcards` and `clash` suites on pushes and PRs
+that touch `backend/**`, `render.yaml`, or the workflow itself. It uses a
+`pgvector/pgvector:pg17` Postgres service, applies migrations, then runs `tests/run.py tutor quiz flashcards clash`.
 
-Both Render services use `autoDeployTrigger: checksPass` in `render.yaml`, so a commit with
+The Render service uses `autoDeployTrigger: checksPass` in `render.yaml`, so a commit with
 a failing test check does not deploy. Render must be synced from `render.yaml` (or the
 setting changed in the dashboard) for this to take effect.
 
@@ -118,11 +116,10 @@ setting changed in the dashboard) for this to take effect.
 
 - Django: `GET /health/`
 
-## Retiring the Split Architecture
+## One Service
 
 The platform originally ran two services: Django as an API gateway and a separate
-FastAPI `ai_service` that owned the agent loop, prompts, tool calling, and vector
-indexing. The AI tutor, flashcards, and most AI work now run in-process inside Django.
+FastAPI `ai_service` for AI work. All AI work now runs in-process inside Django.
 
 ### Gains
 
@@ -143,11 +140,8 @@ indexing. The AI tutor, flashcards, and most AI work now run in-process inside D
 
 ### Status
 
-- **Tutor:** Django-native (LangChain agent, pgvector RAG, SSE streaming).
-- **Flashcards:** Django-native.
-- **Quiz generation and short-answer evaluation:** still proxied to FastAPI.
-- The `chatbot` app is retained only for its unused legacy HTTP endpoints; `ai_service`
-  remains deployed for quiz. Both can be removed once quiz is migrated.
+FastAPI is retired. Nothing in the app calls it and it is no longer deployed. The
+`ai_service/` folder is kept in the repository for reference only.
 
 ## Key Design Rules
 

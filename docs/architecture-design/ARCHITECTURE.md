@@ -9,7 +9,7 @@
 - Database: PostgreSQL (Neon)
 - Cache / channel layer: Redis (Upstash Redis)
 - Embeddings: OpenAI `text-embedding-3-small`
-- Legacy (retiring): FastAPI (`ai_service/*`) — still used by flashcards and Clash quiz generation
+- Retired: FastAPI (`ai_service/*`) — kept in the repository, not connected or deployed
 
 ## Core Pattern
 
@@ -21,38 +21,13 @@
 ## Why In-Process
 
 - One deployable and one process to operate.
-- No internal `X-Internal-Secret` hop between Django and an AI worker.
+- No internal network hop between Django and an AI worker.
 - Auth, cache, ORM, settings, and logging are shared by AI features.
 - Simpler local setup.
 
 Trade-offs: AI work shares the Django worker's event loop (mitigated with per-tool
 timeouts), fewer independent scaling axes, a larger Django image, and a single
 deploy/rollback blast radius.
-
-## Legacy FastAPI Service (Retiring)
-
-The FastAPI `ai_service` still handles flashcard generation/explanation and Clash quiz
-generation. It is internal-only and will be removed once those callers move in-process.
-
-- Django → FastAPI base URL: `FASTAPI_BASE_URL`
-- Internal auth header: `X-Internal-Secret`
-- Shared value: `FASTAPI_SECRET` in both services
-
-## Public vs Internal FastAPI Endpoints (Legacy)
-
-- Public: `GET /health`
-- Internal-only: `/agent/*`, `/quiz/*`, `/flashcards/*`
-  - require valid `X-Internal-Secret`
-  - browser-origin requests must be in `FASTAPI_ALLOWED_ORIGINS`
-
-### FastAPI Endpoints (Legacy)
-
-| Endpoint | Caller | Purpose |
-|---|---|---|
-| `POST /quiz/` | Django Clash views | Clash question generation |
-| `POST /flashcards/generate` | Django flashcards views | Flashcard generation |
-| `POST /flashcards/explain` | Django flashcards views | Answer explanation |
-| `POST /agent/call` | Legacy chatbot views | Single-tool calls |
 
 ## Warmup Model
 
@@ -71,7 +46,6 @@ From `backend/config/urls.py`:
 - `/api/` + `apps.materials.urls`
 - `/api/` + `apps.subscriptions.urls`
 - `/api/` + `apps.clash.urls`
-- `/api/` + `apps.chatbot.urls` (legacy; retiring)
 - `/clash/share/<room_code>/` → `clash_share_preview` (OG preview page)
 - `/health/`, `/warmup/`
 
@@ -88,7 +62,7 @@ WebSocket routes (ASGI, `backend/config/asgi.py`):
 - Payments: `apps.subscriptions.models.Donation`, `Subscription`, `PaymentHistory`
 - Clash rooms: `apps.clash.models.ClashRoom`, `ClashParticipant`
 - Document vectors: PostgreSQL + pgvector (`TutorDocument`, `TutorDocumentChunk`)
-- Legacy chat: `apps.chatbot.models.ChatSession`, `ChatMessage` (retiring; no longer used by the dashboard)
+- Old chat data: the `chatbot_*` tables are retained in the database; no code reads them
 
 ### Special TutorMessage Formats
 
@@ -357,8 +331,6 @@ User: meta-refresh → /clash/lobby/<code> → ClashLobby component
 Configured via the `LOGGING` dict in `settings.py`. All `apps.*` loggers show `INFO+`;
 Django internals stay at `WARNING`. Format: `[LEVEL] logger.name — message`.
 
-The legacy FastAPI service keeps its own `logging.config.dictConfig` in `main.py`.
-
 ---
 
 ## Observability (Sentry)
@@ -368,9 +340,8 @@ Django initialises Sentry at startup when `SENTRY_DSN` is set.
 | Service | Integration | Config location |
 |---|---|---|
 | Django | `DjangoIntegration()` | top of `settings.py` |
-| FastAPI (legacy) | `StarletteIntegration()` + `FastApiIntegration()` | top of `main.py` |
 
-**Environment variables (Django and legacy FastAPI):**
+**Environment variables:**
 
 | Variable | Default | Purpose |
 |---|---|---|
