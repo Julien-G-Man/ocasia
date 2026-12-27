@@ -17,7 +17,11 @@ from dotenv import load_dotenv
 from pathlib import Path
 from corsheaders.defaults import default_headers
 
+from config.env_values import strip_env_values
+from config.redis_url import usable_redis_url
+
 load_dotenv()
+strip_env_values(os.environ)
 
 # ---------------------------------------------------------------------------
 # Sentry — error tracking and performance monitoring
@@ -126,7 +130,7 @@ TEMPLATES = [
 
 ASGI_APPLICATION = "config.asgi.application"
 
-REDIS_URL = os.getenv("REDIS_URL", "")
+REDIS_URL = usable_redis_url(os.getenv("REDIS_URL", ""))
 
 if REDIS_URL:
     # Production / local dev with Redis — multi-worker safe
