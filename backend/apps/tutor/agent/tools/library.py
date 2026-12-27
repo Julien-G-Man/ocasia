@@ -6,47 +6,29 @@ from asgiref.sync import sync_to_async
 
 logger = logging.getLogger(__name__)
 
+# The library is small, so the model reads the whole list and matches by meaning:
+# it can offer "AI Engineering" for "agentic engineering", which a text search cannot.
+MAX_MATERIALS = 200
 
-def _query_materials(query: str, subject: str, limit: int):
+
+def _query_materials():
     """Query active materials in a worker thread (sync ORM)."""
-    from django.db.models import Q
-
     from apps.materials.models import Material
 
     qs = Material.objects.filter(is_active=True).select_related("uploaded_by")
-    if query:
-        qs = qs.filter(
-            Q(title__icontains=query)
-            | Q(description__icontains=query)
-            | Q(subject__icontains=query)
-            | Q(original_filename__icontains=query)
-        )
-    if subject:
-        qs = qs.filter(subject__iexact=subject)
-    return list(qs.order_by("-created_at")[:limit])
+    return list(qs.order_by("-created_at")[:MAX_MATERIALS])
 
 
-async def list_library_materials(
-    query: str = "", subject: str = "", limit: int = 10
-) -> dict:
-    """List community study materials with direct file links the student can open.
+async def list_library_materials() -> dict:
+    """List the community study materials with direct file links the student can open.
 
     Each material includes an absolute ``url`` (Cloudinary secure URL) so the
-    tutor can present it as a markdown link that opens in a new tab. ``query``
-    searches titles, descriptions, subjects, and filenames; ``subject`` filters
-    by an exact subject value such as ``mathematics`` or ``computing``.
+    tutor can present it as a markdown link that opens in a new tab.
     """
     from apps.materials.helpers import SUBJECT_CHOICES
 
-    query = (query or "").strip()
-    subject = (subject or "").strip()
     try:
-        limit = max(1, min(int(limit), 25))
-    except (TypeError, ValueError):
-        limit = 10
-
-    try:
-        rows = await sync_to_async(_query_materials)(query, subject, limit)
+        rows = await sync_to_async(_query_materials)()
     except Exception as exc:
         logger.exception("Tutor library listing failed")
         return {"materials": [], "error": str(exc)}
@@ -56,6 +38,7 @@ async def list_library_materials(
         {
             "id": row.id,
             "title": row.title,
+            "description": row.description[:150],
             "subject": labels.get(row.subject, row.subject),
             "filename": row.original_filename,
             "url": row.file_url,
@@ -67,5 +50,5 @@ async def list_library_materials(
     return {
         "materials": materials,
         "count": len(materials),
-        "message": "" if materials else "No materials matched the request.",
+        "message": "" if materials else "The library has no materials yet.",
     }
