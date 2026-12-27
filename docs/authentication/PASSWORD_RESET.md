@@ -163,7 +163,7 @@ Link destination: `/auth/forgot-password`
 
 ## Notes
 
-- **Token lifetime:** Django's default is 3 days (`PASSWORD_RESET_TIMEOUT` setting). Adjust in `backend/lamla/settings.py` if you want stricter expiry (e.g. `PASSWORD_RESET_TIMEOUT = 86400` for 24 hours).
+- **Token lifetime:** Django's default is 3 days (`PASSWORD_RESET_TIMEOUT` setting). Adjust in `backend/config/settings.py` if you want stricter expiry (e.g. `PASSWORD_RESET_TIMEOUT = 86400` for 24 hours).
 - **One-time use:** The token is automatically invalidated after a successful reset because the password hash changes.
 - **Rate limiting:** The request endpoint is throttled at 5 requests/hour per IP.
 - **Email enumeration:** The response shape differs when the account exists (`uid`+`token` present) vs not (only `detail`). This is an accepted tradeoff — the rate limiter makes brute-force enumeration impractical.

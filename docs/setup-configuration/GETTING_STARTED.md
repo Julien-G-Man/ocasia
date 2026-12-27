@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- Python 3.11+
+- [uv](https://docs.astral.sh/uv/) (it installs Python 3.12 if you lack it)
 - Node 18+
 - PostgreSQL
 
@@ -10,7 +10,7 @@
 
 ```bash
 cd backend
-pip install -r requirements.txt
+uv sync
 ```
 
 Create `backend/.env` with at least:
@@ -39,13 +39,13 @@ CSRF_TRUSTED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
 Run migrations:
 
 ```bash
-python manage.py migrate
+uv run manage.py migrate
 ```
 
-Start Django (ASGI):
+Start Django (ASGI), with reload on code changes:
 
 ```bash
-python run.py --port 8000 --reload
+uv run run.py
 ```
 
 ## 2) Frontend install/run

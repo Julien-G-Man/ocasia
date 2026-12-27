@@ -5,15 +5,21 @@ frontend is deployed separately (Vercel).
 
 ## Django Service
 
-`render.yaml` defines the service.
+`render.yaml` defines the service, which is built from `backend/Dockerfile`.
+Dependencies are locked in `backend/uv.lock`.
 
-### Start command
+### Service settings
 
-```bash
-uvicorn config.asgi:application --host 0.0.0.0 --port $PORT
-```
+| Setting | Value |
+|---|---|
+| Runtime | Docker |
+| Root Directory | `backend` |
+| Dockerfile Path | `./Dockerfile` |
+| Docker Build Context Directory | `.` |
+| Docker Command | empty (the Dockerfile migrates, then starts `uvicorn`) |
 
-Migrations run before each deploy (`python manage.py migrate --noinput`).
+There is no build command: the image installs dependencies and collects static files.
+Migrations run when the container starts; if one fails, the deploy fails.
 
 ### Required environment
 

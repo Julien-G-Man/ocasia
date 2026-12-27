@@ -188,7 +188,7 @@ import { GoogleOAuthProvider } from '@react-oauth/google';
 **Backend:**
 ```bash
 cd backend
-pip install google-auth google-auth-oauthlib google-auth-httplib2
+uv sync  # these are listed in pyproject.toml
 ```
 
 **Frontend:**
@@ -214,7 +214,7 @@ urlpatterns = [
 
 ### Local Development
 
-1. Start backend: `cd backend && python run.py`
+1. Start backend: `cd backend && uv run run.py`
 2. Start frontend: `cd frontend && npm start`
 3. Navigate to `http://localhost:3000/auth/login`
 4. Click "Continue with Google" button
@@ -405,7 +405,7 @@ Only the following data extracted from Google token:
 
 ### Backend Logs
 
-Enable debug logging in `backend/lamla/settings.py`:
+Enable debug logging in `backend/config/settings.py`:
 
 ```python
 LOGGING = {

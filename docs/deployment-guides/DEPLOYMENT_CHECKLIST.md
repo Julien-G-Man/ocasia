@@ -18,6 +18,11 @@ Use this before every production deploy.
   - `REDIS_URL` set to a standard Redis protocol URL: `rediss://default:<token>@<host>.upstash.io:6379` (Upstash) or equivalent. **Without this, WebSockets fall back to `InMemoryChannelLayer` which does not support multiple workers.**
   - `ALLOWED_HOSTS` env var set to a comma-separated list of allowed hostnames (e.g. `yourdomain.onrender.com,www.yourfrontend.com`). `settings.py` reads this and also auto-appends `RENDER_EXTERNAL_HOSTNAME` if set.
 
+## Build
+
+- `backend/uv.lock` is committed and current (`uv lock --check`).
+- CI's Docker image build passes.
+
 ## Allowed Origins
 
 - Django `CORS_ALLOWED_ORIGINS` includes production frontend URL(s).

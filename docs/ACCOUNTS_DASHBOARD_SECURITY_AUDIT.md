@@ -46,7 +46,7 @@ This document summarizes the comprehensive security audit and hardening of the *
 
 ### 1. Authentication Backend Registration
 
-**File:** `backend/lamla/settings.py`
+**File:** `backend/config/settings.py`
 
 ```python
 AUTHENTICATION_BACKENDS = [
@@ -88,7 +88,7 @@ class ResendVerificationEmailView(APIView):
     throttle_classes = [AuthThrottle]
 ```
 
-**File:** `backend/lamla/settings.py`
+**File:** `backend/config/settings.py`
 
 ```python
 REST_FRAMEWORK = {
