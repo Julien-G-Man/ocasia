@@ -11,10 +11,8 @@ websockets>=10.4
 asgiref==3.11.0
 channels==4.3.2
 channels_redis==4.3.0
-fastapi
 
-# --- High-Concurrency Proxying (CRITICAL) ---
-# Used for Django <-> FastAPI communication
+# --- HTTP ---
 httpx==0.28.1
 h2==4.3.0
 httpcore==1.0.9

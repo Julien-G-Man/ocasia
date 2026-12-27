@@ -33,7 +33,7 @@ _DEFAULTS = {
 
 
 class AISettings:
-    """Mirror the FastAPI engine's provider settings contract in Django."""
+    """AI provider settings, read from Django settings or the environment."""
 
     def __getattr__(self, name: str):
         if name == "OPENAI_MODEL":
@@ -67,24 +67,6 @@ class AISettings:
                 or "nvidia_openai,nvidia_deepseek,claude,azure,deepseek,gemini,huggingface"
             )
             return [item.strip() for item in value.split(",") if item.strip()]
-
-        if name in {
-            "FASTAPI_OUTBOUND_CONNECT_TIMEOUT",
-            "FASTAPI_OUTBOUND_READ_TIMEOUT",
-            "FASTAPI_OUTBOUND_WRITE_TIMEOUT",
-            "FASTAPI_OUTBOUND_POOL_TIMEOUT",
-        }:
-            defaults = {
-                "FASTAPI_OUTBOUND_CONNECT_TIMEOUT": 10.0,
-                "FASTAPI_OUTBOUND_READ_TIMEOUT": 90.0,
-                "FASTAPI_OUTBOUND_WRITE_TIMEOUT": 30.0,
-                "FASTAPI_OUTBOUND_POOL_TIMEOUT": 10.0,
-            }
-            return getattr(django_settings, name, defaults[name])
-
-        if name in {"FASTAPI_OUTBOUND_MAX_CONNECTIONS", "FASTAPI_OUTBOUND_MAX_KEEPALIVE"}:
-            defaults = {"FASTAPI_OUTBOUND_MAX_CONNECTIONS": 100, "FASTAPI_OUTBOUND_MAX_KEEPALIVE": 20}
-            return getattr(django_settings, name, defaults[name])
 
         default = _DEFAULTS.get(name)
         if default is None:
