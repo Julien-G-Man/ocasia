@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import AppShell from '../../components/AppShell/AppShell';
 import { useAuth } from '../../context/AuthContext';
-import djangoApi from '../../services/api';
+import djangoApi, { AI_REQUEST } from '../../services/api';
 import './CreateQuiz.css';
 import '../Dashboards/Dashboard.css';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -183,7 +183,7 @@ const CreateQuiz = () => {
                 difficulty,
                 source_filename: currentSourceFilename,
                 source_type: sourceType,
-            });
+            }, AI_REQUEST);
             
             navigate('/quiz/play', { state: { quizData: response.data } });
         } catch (err) {

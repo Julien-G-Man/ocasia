@@ -11,11 +11,11 @@ provider that returns a non-empty response wins. If every provider fails, an
 `raise_on_error=False`).
 
 ```
-Request → openai → claude → gemini → nvidia_deepseek → nvidia_openai   (default order)
+Request → openai → claude → gemini → deepseek → huggingface
              ↓ fail   ↓ fail   ↓ success → response
 ```
 
-Provider order is the default in `apps/core/config.py`; an `AI_PROVIDER_ORDER` env var overrides it.
+The order is fixed in `apps/core/config.py`; the environment cannot change it.
 
 Only API keys and model names need to be in the environment. URLs and default models live in
 `apps/core/config.py`. A provider uses its default model when none is set, and retries with the
@@ -25,10 +25,11 @@ default once when the configured model fails.
 
 | Provider key      | Env var(s)                                                              | Notes                              |
 |-------------------|-------------------------------------------------------------------------|------------------------------------|
+| `openai`          | `OPENAI_API_KEY`, `OPENAI_MODEL`                                        | Tried first                        |
 | `claude`          | `CLAUDE_API_KEY`, `CLAUDE_MODEL`                                        | Anthropic SDK; see section below   |
-| `nvidia_deepseek` | `NVIDIA_DEEPSEEK_API_KEY`, `NVIDIA_DEEPSEEK_MODEL`, `NVIDIA_DEEPSEEK_THINKING` | OpenAI-compatible endpoint         |
-| `nvidia_openai`   | `NVIDIA_OPENAI_API_KEY`, `NVIDIA_OPENAI_MODEL`                          | OpenAI-compatible endpoint         |
-| `deepseek`        | `DEEPSEEK_API_KEY`, `DEEPSEEK_MODEL`                                    | Not in the default order           |
+| `nvidia_deepseek` | `NVIDIA_DEEPSEEK_API_KEY`, `NVIDIA_DEEPSEEK_MODEL`, `NVIDIA_DEEPSEEK_THINKING` | Not in the order                   |
+| `nvidia_openai`   | `NVIDIA_OPENAI_API_KEY`, `NVIDIA_OPENAI_MODEL`                          | Not in the order                   |
+| `deepseek`        | `DEEPSEEK_API_KEY`, `DEEPSEEK_MODEL`                                    | OpenAI-compatible endpoint         |
 | `gemini`          | `GEMINI_API_KEY`, `GEMINI_MODEL`                                        | Interactions API                   |
 | `huggingface`     | `HUGGING_FACE_API_TOKEN`, `HUGGING_FACE_MODEL`                          |                                    |
 
@@ -66,12 +67,6 @@ Add to `backend/.env`:
 CLAUDE_API_KEY=sk-ant-...
 # Optional — override the model
 # CLAUDE_MODEL=claude-sonnet-5-6
-```
-
-To make Claude the first (or only) provider:
-
-```bash
-AI_PROVIDER_ORDER=claude
 ```
 
 ### Error mapping

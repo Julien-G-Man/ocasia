@@ -1,4 +1,6 @@
 import hashlib
+import uuid
+from datetime import timedelta
 
 from django.conf import settings
 from django.db import models
@@ -108,3 +110,38 @@ class QuizTopicSchedule(models.Model):
 
     def __str__(self):
         return f"{self.user.email} — {self.topic} (due: {self.next_review.date()})"
+
+
+class GeneratedQuiz(models.Model):
+    """A generated quiz, stored so it can be opened by its link."""
+
+    GENERATING = "generating"
+    READY = "ready"
+    FAILED = "failed"
+    # Generation runs inside the web process, so a restart can strand a record.
+    STALE_AFTER = timedelta(minutes=10)
+
+    id         = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user       = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="generated_quizzes")
+    subject    = models.CharField(max_length=200)
+    status     = models.CharField(max_length=10, default=GENERATING, choices=[
+        (GENERATING, "Generating"),
+        (READY,      "Ready"),
+        (FAILED,     "Failed"),
+    ])
+    quiz_data  = models.JSONField(default=dict, blank=True)
+    error      = models.CharField(max_length=300, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.subject} ({self.status})"
+
+    @property
+    def current_status(self) -> tuple[str, str]:
+        """(status, error), counting a generation that never finished as failed."""
+        if self.status == self.GENERATING and timezone.now() - self.created_at > self.STALE_AFTER:
+            return self.FAILED, "Generation was interrupted."
+        return self.status, self.error

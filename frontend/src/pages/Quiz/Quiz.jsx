@@ -6,7 +6,7 @@ import RichTextRenderer from '../../utils/richTextRenderer';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faListUl } from '@fortawesome/free-solid-svg-icons';
 import './Quiz.css';
-import djangoApi, { DJANGO_HEALTH_ENDPOINT } from '../../services/api';
+import djangoApi, { AI_REQUEST, DJANGO_HEALTH_ENDPOINT } from '../../services/api';
 
 const pingServers = () => {
     fetch(DJANGO_HEALTH_ENDPOINT).catch(() => {});
@@ -48,7 +48,7 @@ const Quiz = () => {
                 quiz_data: quizData,
                 user_answers: userAnswers,
                 total_questions: allQuestions.length,
-            });
+            }, AI_REQUEST);
             localStorage.removeItem(storageKey);
             navigate('/quiz/results', { state: { results: response.data } });
         } catch (err) {

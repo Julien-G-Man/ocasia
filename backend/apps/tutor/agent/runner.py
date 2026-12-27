@@ -201,20 +201,23 @@ class TutorAgent:
         self._ensure_model()
 
         try:
+            wrote_text = False  # across iterations, to separate text either side of a tool
             for _iteration in range(1, self.max_iterations + 1):
                 aggregate = None
-                text_chunks: list[str] = []
+                gap = "\n\n" if wrote_text else ""
                 async for chunk in self._model.astream(self.messages):
                     aggregate = chunk if aggregate is None else aggregate + chunk
                     if isinstance(chunk.content, str) and chunk.content:
-                        text_chunks.append(chunk.content)
+                        if gap:
+                            yield {"type": "token", "content": gap}
+                            gap = ""
+                        wrote_text = True
+                        yield {"type": "token", "content": chunk.content}
 
                 if aggregate is None:
                     raise RuntimeError("Tutor model returned an empty stream.")
                 calls = aggregate.tool_calls or []
                 if not calls:
-                    for token in text_chunks:
-                        yield {"type": "token", "content": token}
                     yield {"type": "done", "side_data": self._side_data()}
                     return
 

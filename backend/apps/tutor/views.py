@@ -3,7 +3,6 @@
 import asyncio
 import json
 import logging
-import uuid
 
 from asgiref.sync import async_to_sync, sync_to_async
 from django.conf import settings
@@ -12,6 +11,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.quiz.models import GeneratedQuiz
 from apps.tutor.models import TutorMessage
 from apps.tutor.serializers import (
     TutorChatRequestSerializer,
@@ -21,6 +21,7 @@ from apps.tutor.serializers import (
 )
 from apps.tutor.agent.runner import TutorAgent
 from apps.tutor.conversations import TutorConversationStore, preview_message
+from apps.tutor.quiz_jobs import quiz_message, start_quiz_job
 
 logger = logging.getLogger(__name__)
 
@@ -58,6 +59,17 @@ def _maybe_index_upload(file_bytes: bytes, filename: str, session_id: str) -> No
         )
     except Exception:
         logger.exception("Tutor upload indexing failed for %s", filename)
+
+
+def _sse(event: dict) -> str:
+    return f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
+
+
+def _event_stream_response(events) -> StreamingHttpResponse:
+    response = StreamingHttpResponse(events, content_type="text/event-stream")
+    response["Cache-Control"] = "no-cache, no-transform"
+    response["X-Accel-Buffering"] = "no"
+    return response
 
 
 def _authenticated_user_id(request) -> int | None:
@@ -165,9 +177,7 @@ class TutorChatStreamView(APIView):
                     message = "Tutor service is temporarily unavailable."
                 yield f"data: {json.dumps({'type': 'error', 'message': message})}\n\n"
 
-        response = StreamingHttpResponse(event_stream(), content_type="text/event-stream")
-        response["Cache-Control"] = "no-cache, no-transform"
-        response["X-Accel-Buffering"] = "no"
+        response = _event_stream_response(event_stream())
         response["X-Tutor-Session-ID"] = session.session_id
         return response
 
@@ -245,7 +255,11 @@ class TutorDocumentUploadView(APIView):
 
 
 class TutorQuizFromAgentView(APIView):
-    """POST /api/tutor/quiz/from-agent/ — generate a quiz for the inline quiz card."""
+    """POST /api/tutor/quiz/from-agent/ — generate a quiz, streaming progress as SSE.
+
+    Events: ``quiz`` (the new id), ``step`` (progress), then ``done`` with the
+    status and the tutor's message. Generation finishes even if the client leaves.
+    """
 
     permission_classes = [IsAuthenticated]
 
@@ -254,40 +268,56 @@ class TutorQuizFromAgentView(APIView):
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
         topic = data["topic"].strip()
+        num_questions = data["num_questions"]
+        time_limit = data["time_limit"]
 
         from apps.tutor.agent.tools.content import generate_quiz
         from apps.tutor.agent.tools.performance import quiz_difficulty_for
 
-        try:
-            quiz_data = dict(async_to_sync(generate_quiz)(
-                subject=topic,
-                num_mcq=int(data.get("num_questions", 10)),
-                num_short=0,
-                difficulty=quiz_difficulty_for(request.user.id, topic),
-            ))
-        except ValueError as exc:
-            return Response({"error": str(exc)}, status=400)
-        except Exception:
-            logger.exception("Tutor quiz generation failed for topic=%r", topic)
-            return Response({"error": "Quiz generation failed."}, status=503)
-
-        quiz_data["id"] = uuid.uuid4().hex
-        quiz_data["time_limit"] = int(data.get("time_limit", 15))
-        quiz_data["created_at"] = None
-        quiz_data["source_filename"] = ""
-
+        difficulty = quiz_difficulty_for(request.user.id, topic)
+        quiz = GeneratedQuiz.objects.create(user=request.user, subject=topic)
         session_id = data.get("session_id")
-        if session_id:
-            session = TutorConversationStore.get_session(request.user, session_id)
-            if session is not None:
-                # Persist as a __QUIZ__: message so the card survives session reloads.
-                TutorMessage.objects.create(
-                    session=session,
-                    sender="ai",
-                    content=f"__QUIZ__:{json.dumps(quiz_data)}",
-                )
+        session = TutorConversationStore.get_session(request.user, session_id) if session_id else None
+        if session is not None:
+            TutorMessage.objects.create(session=session, sender="ai", content=quiz_message(quiz), quiz=quiz)
 
-        return Response({"quiz_data": quiz_data})
+        async def event_stream():
+            steps: asyncio.Queue = asyncio.Queue()
+            yield _sse({"type": "quiz", "quiz_id": str(quiz.id)})
+            job = start_quiz_job(
+                quiz,
+                lambda: generate_quiz(
+                    subject=topic,
+                    num_mcq=num_questions,
+                    num_short=0,
+                    difficulty=difficulty,
+                    on_step=steps.put_nowait,
+                ),
+                num_questions=num_questions,
+                time_limit=time_limit,
+            )
+            while not (job.done() and steps.empty()):
+                step = asyncio.ensure_future(steps.get())
+                # wait() leaves the job running if this stream is cancelled.
+                done, _ = await asyncio.wait({job, step}, timeout=10, return_when=asyncio.FIRST_COMPLETED)
+                if step in done:
+                    yield _sse({"type": "step", "label": step.result()})
+                    continue
+                step.cancel()
+                if not done:
+                    yield ": keep-alive\n\n"
+            if job.exception() is not None:
+                logger.error("Quiz %s could not be saved", quiz.id, exc_info=job.exception())
+                yield _sse({"type": "error", "message": "Quiz generation failed. Please try again."})
+                return
+            yield _sse({
+                "type": "done",
+                "quiz_id": str(quiz.id),
+                "status": quiz.status,
+                "message": quiz_message(quiz),
+            })
+
+        return _event_stream_response(event_stream())
 
 
 class TutorSessionListView(APIView):
@@ -319,11 +349,13 @@ class TutorSessionDetailView(APIView):
             session = TutorConversationStore.get_session(request.user, session_id)
             if session is None:
                 return Response({"detail": "Session not found."}, status=404)
-            messages = session.messages.order_by("created_at", "pk")
+            messages = session.messages.select_related("quiz").order_by("created_at", "pk")
             serialized = [{
                 "id": message.pk,
                 "sender": message.sender,
-                "content": message.content,
+                "content": quiz_message(message.quiz) if message.quiz else message.content,
+                "quiz_id": str(message.quiz_id) if message.quiz_id else None,
+                "quiz_status": message.quiz.current_status[0] if message.quiz else None,
                 "created_at": message.created_at.isoformat(),
             } for message in messages]
             return Response({

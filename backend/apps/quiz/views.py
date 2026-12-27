@@ -13,7 +13,7 @@ from rest_framework.views import APIView
 from apps.core.ai_engine import APIIntegrationError
 from apps.quiz.services import  (generate_quiz, submit_quiz, 
     list_history, get_replay, list_weak_areas, list_due_topics)
-from apps.quiz.models import QuizSession
+from apps.quiz.models import GeneratedQuiz, QuizSession
 from apps.quiz.serializers import (
     QuizGenerateRequestSerializer,
     QuizSubmitRequestSerializer,
@@ -44,9 +44,10 @@ class QuizGenerateView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        subject = (data.get("subject") or "General").strip()
         try:
             quiz = async_to_sync(generate_quiz)(
-                subject=(data.get("subject") or "General").strip(),
+                subject=subject,
                 study_text=study_text[:MAX_STUDY_TEXT],
                 difficulty=(data.get("difficulty") or "medium").strip().lower(),
                 num_mcq=data.get("num_mcq", 7),
@@ -63,11 +64,35 @@ class QuizGenerateView(APIView):
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
-        quiz["id"] = str(uuid.uuid4())
+        quiz_id = uuid.uuid4()
+        quiz["id"] = str(quiz_id)
         quiz["time_limit"] = int(data.get("quiz_time", 10))
         quiz["created_at"] = None
         quiz["source_filename"] = (data.get("source_filename") or "").strip()
+        GeneratedQuiz.objects.create(
+            id=quiz_id, user=request.user, subject=subject[:200],
+            status=GeneratedQuiz.READY, quiz_data=quiz,
+        )
         return Response(quiz)
+
+
+class GeneratedQuizView(APIView):
+    """GET a stored quiz by id; only its owner can see it."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, quiz_id):
+        quiz = GeneratedQuiz.objects.filter(id=quiz_id, user=request.user).first()
+        if quiz is None:
+            return Response({"error": "Quiz not found."}, status=status.HTTP_404_NOT_FOUND)
+        state, error = quiz.current_status
+        return Response({
+            "id": str(quiz.id),
+            "subject": quiz.subject,
+            "status": state,
+            "error": error,
+            "quiz_data": quiz.quiz_data if state == GeneratedQuiz.READY else None,
+        })
 
 
 class QuizSubmitView(APIView):

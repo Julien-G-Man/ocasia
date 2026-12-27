@@ -117,13 +117,16 @@ async def generate_quiz(
     num_short: int = 0,
     source_type: str = "text",
     source_title: str = "",
+    on_step=None,
 ) -> dict:
     """Pass chat or retrieved context to the quiz-domain AI Engine service."""
     from apps.quiz.services import generate_quiz as quiz_service
 
     if not subject or not subject.strip():
         raise ValueError("Subject is required.")
+    on_step = on_step or (lambda label: None)
     if len((study_text or "").strip()) < 30:
+        on_step("Looking through study material")
         try:
             study_text = await _retrieved_study_text(subject)
             if study_text:
@@ -134,6 +137,7 @@ async def generate_quiz(
     if len((study_text or "").strip()) < 30:
         study_text = f"Topic: {subject}\nGenerate questions using established subject-matter knowledge."
         source_type = "text"
+    on_step(f"Writing {num_mcq + num_short} questions")
     return await quiz_service(
         subject=subject,
         study_text=study_text,

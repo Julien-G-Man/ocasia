@@ -220,7 +220,7 @@
     40%           { opacity: 1;    transform: translateY(-2px); }
 }
 
-/* ── Thinking wrap (dots + optional tool label) ───────────────── */
+/* ── Thinking wrap ────────────────────────────────────────────── */
 
 .ai-thinking-wrap {
     display: inline-flex;
@@ -228,10 +228,27 @@
     gap: 8px;
 }
 
-.ai-thinking-label {
+/* ── Agent steps ──────────────────────────────────────────────── */
+
+.agent-steps {
+    list-style: none;
+    margin: 0 0 8px;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.agent-step {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     font-size: 0.82rem;
+    color: var(--text-secondary);
+}
+
+.agent-step.done {
     color: var(--text-muted);
-    font-style: italic;
 }
 
 /* ── Message content (markdown) ───────────────────────────────── */
@@ -1041,49 +1058,4 @@
 
 .start-quiz-btn:hover {
     opacity: 0.88;
-}
-
-/* ── Quiz generation overlay (matches CreateQuiz processing card) ── */
-
-.quiz-gen-overlay {
-    position: fixed;
-    inset: 0;
-    z-index: 1400;
-    background: rgba(0, 0, 0, 0.45);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 20px;
-}
-
-.quiz-gen-card {
-    min-width: 260px;
-    max-width: 420px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    background: var(--surface);
-    padding: 32px 24px;
-    text-align: center;
-    box-shadow: var(--shadow-lg);
-}
-
-.quiz-gen-card p {
-    margin: 14px 0 0;
-    color: var(--text-secondary);
-    font-weight: 600;
-    font-size: 0.95rem;
-}
-
-.quiz-gen-spinner {
-    width: 36px;
-    height: 36px;
-    margin: 0 auto;
-    border: 3px solid var(--border);
-    border-top-color: var(--primary-color);
-    border-radius: 50%;
-    animation: quizGenSpin 0.8s linear infinite;
-}
-
-@keyframes quizGenSpin {
-    to { transform: rotate(360deg); }
 }

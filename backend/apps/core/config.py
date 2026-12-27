@@ -8,6 +8,7 @@ from django.conf import settings as django_settings
 
 
 _DEFAULTS = {
+    "provider_list": "openai,claude,gemini,deepseek,huggingface",
     "OPENAI_API_KEY": "",
     "OPENAI_MODEL": "gpt-4o-mini",
     "CLAUDE_API_KEY": "",
@@ -65,13 +66,8 @@ class AISettings:
                 or os.getenv("HUGGING_FACE_API_KEY", "")
             )
         if name == "provider_list":
-            value = (
-                getattr(django_settings, "AI_PROVIDER_ORDER", None)
-                or os.getenv("AI_PROVIDER_ORDER")
-                or os.getenv("AI_PROVIDER_PRIORITY")
-                or "openai,claude,gemini,nvidia_deepseek,nvidia_openai"
-            )
-            return [item.strip() for item in value.split(",") if item.strip()]
+            # Fixed here on purpose: the environment cannot reorder providers.
+            return _DEFAULTS[name].split(",")
 
         default = _DEFAULTS.get(name)
         if default is None:
