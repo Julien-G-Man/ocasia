@@ -19,7 +19,7 @@ performance tracking. Built by students at KNUST, Ghana.
 | Realtime | Django Channels + ASGI | WebSocket connections for live Clash game |
 | Embeddings | OpenAI `text-embedding-3-small` | Document chunking → pgvector search |
 | Primary AI | OpenAI | Tool use, agent loop, content generation |
-| AI fallbacks | Claude, NVIDIA NIM, DeepSeek, Gemini, HuggingFace | Provider cascade on failure |
+| AI fallbacks | Claude, Gemini, DeepSeek, HuggingFace | Provider cascade on failure |
 | Payments | Paystack | Donation payment processing — initiate, verify, webhook |
 | File storage | Cloudinary | Material images and uploaded files — served via Cloudinary CDN |
 | Hosting | Render (Django), Vercel (React) | Production deployment |
@@ -45,7 +45,7 @@ Browser
   │
   └─── HTTPS ──► Render (Django :8000)
                   ├── auth, tutor, quiz, flashcards, dashboard, materials, clash
-                  ├── tutor agent (LangChain) ──► OpenAI / Claude / NVIDIA / Gemini / ...
+                  ├── tutor agent (LangChain) ──► OpenAI / Claude / Gemini / DeepSeek / ...
                   ├── tutor RAG ──► PostgreSQL + pgvector
                   ├── material uploads ──► Cloudinary (file storage + CDN)
                   └── ws://.../ws/clash/:code/ ──► Django Channels

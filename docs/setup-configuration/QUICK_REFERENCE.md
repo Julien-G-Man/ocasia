@@ -19,10 +19,8 @@ Django (`backend/.env`):
 AI providers (also in `backend/.env`):
 
 - `OPENAI_API_KEY` — AI tutor and document embeddings
-- `AI_PROVIDER_ORDER` — comma-separated list of providers, e.g. `claude,nvidia_deepseek` (default: `nvidia_deepseek,nvidia_openai,claude`)
+- Providers are tried in a fixed order: OpenAI, Claude, Gemini, DeepSeek, HuggingFace
 - Claude: `CLAUDE_API_KEY` (**required to use Claude**), `CLAUDE_MODEL` (default: `claude-sonnet-5-6`)
-- NVIDIA DeepSeek: `NVIDIA_DEEPSEEK_API_KEY`, `NVIDIA_DEEPSEEK_MODEL`, `NVIDIA_DEEPSEEK_THINKING`
-- NVIDIA OpenAI: `NVIDIA_OPENAI_API_KEY`, `NVIDIA_OPENAI_MODEL`
 - DeepSeek: `DEEPSEEK_API_KEY`, `DEEPSEEK_MODEL`
 - Gemini: `GEMINI_API_KEY`, `GEMINI_MODEL`
 - HuggingFace: `HUGGING_FACE_API_TOKEN`, `HUGGING_FACE_MODEL`
