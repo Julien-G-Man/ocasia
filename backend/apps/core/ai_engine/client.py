@@ -586,7 +586,7 @@ class AIClient:
                     {"role": "system", "content": self._system_msg(prompt)},
                     {"role": "user", "content": prompt},
                 ],
-                max_tokens=max_tokens,
+                max_completion_tokens=max_tokens,
                 timeout=timeout,
             )
         except openai.AuthenticationError as e:
@@ -628,7 +628,7 @@ class AIClient:
                 messages=all_messages,
                 tools=openai_tools,
                 tool_choice="auto",
-                max_tokens=max_tokens,
+                max_completion_tokens=max_tokens,
                 timeout=timeout,
             )
         except openai.AuthenticationError as e:
