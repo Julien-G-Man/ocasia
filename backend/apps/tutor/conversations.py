@@ -7,6 +7,7 @@ from django.db import transaction
 from django.db.models import Count, OuterRef, Subquery
 
 from apps.tutor.models import TutorMessage, TutorSession
+from apps.tutor.quiz_jobs import quiz_message
 
 _QUIZ_PREFIX = "__QUIZ__:"
 
@@ -22,6 +23,15 @@ def preview_message(raw: str) -> str:
         except Exception:
             return "Quiz generated"
     return raw[:120]
+
+
+def _content_for_model(message: TutorMessage) -> str:
+    if message.quiz:
+        return quiz_message(message.quiz)
+    # Older sessions stored the whole quiz, answers and all.
+    if message.content.startswith(_QUIZ_PREFIX):
+        return preview_message(message.content)
+    return message.content
 
 
 class TutorConversationStore:
@@ -49,11 +59,11 @@ class TutorConversationStore:
     @staticmethod
     def history_for_session(session: TutorSession, supplied_history: list[dict]) -> list[dict]:
         stored = list(
-            session.messages.order_by("-created_at", "-pk").values("sender", "content")[:100]
+            session.messages.select_related("quiz").order_by("-created_at", "-pk")[:100]
         )
         if stored:
             stored.reverse()
-            return [{"role": row["sender"], "content": row["content"]} for row in stored]
+            return [{"role": row.sender, "content": _content_for_model(row)} for row in stored]
 
         imported = []
         for item in supplied_history:
