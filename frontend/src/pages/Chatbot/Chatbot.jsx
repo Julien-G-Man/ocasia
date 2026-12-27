@@ -16,7 +16,7 @@ import {
     faArrowDown,
     faPlay,
 } from '@fortawesome/free-solid-svg-icons';
-import djangoApi from '../../services/api';
+import djangoApi, { AI_REQUEST } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import RichTextRenderer, { normalizeRichTextContent } from '../../utils/richTextRenderer';
 
@@ -400,7 +400,7 @@ const Chatbot = ({ user: userProp }) => {
                 num_questions: numQ,
                 time_limit: timeLimit,
                 session_id: currentSessionId,
-            });
+            }, AI_REQUEST);
             const quizData = res.data?.quiz_data;
             if (!quizData) throw new Error('No quiz data returned');
 

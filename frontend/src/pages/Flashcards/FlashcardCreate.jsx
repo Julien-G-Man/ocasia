@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AppShell from "../../components/AppShell/AppShell";
 import { useAuth } from "../../context/AuthContext";
-import djangoApi, { getApiErrorMessage } from "../../services/api";
+import djangoApi, { AI_REQUEST, getApiErrorMessage } from "../../services/api";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faFilePdf } from "@fortawesome/free-solid-svg-icons";
 import "./Flashcards.css";
@@ -141,7 +141,7 @@ export default function FlashcardCreate() {
         prompt: prompt.trim(),
         num_cards: boundedNumCards,
         difficulty,
-      });
+      }, AI_REQUEST);
 
       const generated = normalizeCards(res.data?.cards);
       if (!generated.length) {

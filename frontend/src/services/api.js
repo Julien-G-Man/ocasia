@@ -22,6 +22,9 @@ djangoApi.interceptors.request.use((config) => {
   return config;
 });
 
+// Requests that wait on an AI model take longer than the default allows.
+export const AI_REQUEST = { timeout: 120000 };
+
 export const DJANGO_HEALTH_ENDPOINT = `${DJANGO_ROOT_URL}/health/`;
 export const DJANGO_WARMUP_ENDPOINT = `${DJANGO_ROOT_URL}/warmup/`;
 
