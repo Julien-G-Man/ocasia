@@ -4,6 +4,8 @@ An AI-powered academic learning platform — quiz generation, spaced-repetition 
 a tool-calling AI tutor with document RAG, live multiplayer quiz battles (Clash), and
 performance tracking. Built by students at KNUST, Ghana.
 
+![Ocasia system overview: a React app on Vercel calls one Django service on Render, which runs the tutor agent, the REST API and live Clash games, and talks to LLM providers, PostgreSQL with pgvector, Redis, Cloudinary and Paystack.](docs/images/architecture.png)
+
 ## Tech Stack
 
 | Layer | Technology | Role |
