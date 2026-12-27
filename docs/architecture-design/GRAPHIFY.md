@@ -55,16 +55,12 @@ This separation makes community detection more meaningful and reports easier to 
 
 ## Big Picture Architecture
 
-At runtime, Ocasia has two active layers, with a legacy AI service being retired:
+At runtime, Ocasia has two active layers:
 
 1. Frontend clients (React SPA + Next.js app)
-2. Django backend — API, persistence, and the in-process tutor agent (LangChain + pgvector)
+2. Django backend — API, persistence, AI features, and the in-process tutor agent (LangChain + pgvector)
 
-Legacy: a FastAPI `ai_service` still serves flashcard generation/explanation and Clash quiz generation.
-
-- Django owns authentication, persistence, user-facing API composition, and the tutor agent.
-- The legacy FastAPI service owns only the remaining flashcard and Clash AI work.
-- Django → FastAPI calls are internal and gated by shared-secret middleware.
+The former FastAPI `ai_service` is retired: its folder is kept, but nothing connects to it.
 
 ```mermaid
 flowchart LR
@@ -95,12 +91,7 @@ flowchart LR
         DB[(PostgreSQL + pgvector)]
     end
 
-    subgraph AI[FastAPI AI Engine (legacy)]
-        A1[quiz routes]
-        A2[agent/call]
-        A3[internal auth middleware]
-        AP[AI providers]
-    end
+    AP[AI providers]
 
     U --> FE1
     U --> FE2
@@ -128,10 +119,9 @@ flowchart LR
     D6 --> DB
     D7 --> DB
 
-    D4 -->|Internal Secret| A1
-    D4 -->|Internal Secret| A2
-    A1 --> AP
-    A2 --> AP
+    D3 --> AP
+    D4 --> AP
+    D5 --> AP
 ```
 
 ## What The Three Graph Runs Revealed
@@ -216,17 +206,9 @@ Practical rule:
 - /admin/
 - /api/ mounted modules for tutor, quiz, flashcards, accounts, dashboard, materials
 
-### FastAPI entry points (legacy)
-
-- /quiz
-- /agent
-- /health
-
 Contract boundary:
 
-- Django performs user auth, persistence, and the tutor agent loop.
-- The legacy FastAPI service executes the remaining flashcard and Clash AI operations.
-- Internal headers/secret are required for Django to call FastAPI protected routes.
+- Django performs user auth, persistence, the AI calls, and the tutor agent loop.
 
 ## Output Files And How To Use Them
 

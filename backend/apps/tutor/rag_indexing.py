@@ -14,7 +14,7 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 from apps.tutor.models import TutorDocument, TutorDocumentChunk
 
 
-SUPPORTED_EXTENSIONS = {".pdf", ".pptx", ".md", ".txt"}
+SUPPORTED_EXTENSIONS = {".pdf", ".docx", ".pptx", ".md", ".txt"}
 EMBEDDING_MODEL = "text-embedding-3-small"
 CHUNK_SIZE = 800
 CHUNK_OVERLAP = 120
@@ -41,6 +41,18 @@ def extract_documents(file_bytes: bytes, filename: str) -> list[Document]:
             Document(page_content=(page.extract_text() or ""), metadata={"page": page_number, "file_name": filename})
             for page_number, page in enumerate(reader.pages)
         ]
+    elif extension == ".docx":
+        import docx
+
+        word = docx.Document(io.BytesIO(file_bytes))
+        blocks = [paragraph.text.strip() for paragraph in word.paragraphs]
+        blocks.extend(
+            " | ".join(cell.text.strip() for cell in row.cells if cell.text.strip())
+            for table in word.tables
+            for row in table.rows
+        )
+        text = "\n".join(block for block in blocks if block)
+        documents = [Document(page_content=text, metadata={"page": 0, "file_name": filename})]
     elif extension == ".pptx":
         from pptx import Presentation
 
@@ -66,7 +78,7 @@ def extract_documents(file_bytes: bytes, filename: str) -> list[Document]:
         text = file_bytes.decode("utf-8-sig", errors="replace")
         documents = [Document(page_content=text, metadata={"page": 0, "file_name": filename})]
     else:
-        raise ValueError(f"Unsupported file type {extension!r}; supported types: PDF, PPTX, Markdown, and TXT.")
+        raise ValueError(f"Unsupported file type {extension!r}; supported types: PDF, DOCX, PPTX, Markdown, and TXT.")
 
     documents = [document for document in documents if document.page_content.strip()]
     if not documents:
@@ -95,7 +107,7 @@ def index_document_bytes(
     """Idempotently index one supported source; returns (changed, chunk_count)."""
     extension = Path(filename).suffix.casefold()
     if extension not in SUPPORTED_EXTENSIONS:
-        raise ValueError(f"Unsupported file type {extension!r}; supported types: PDF, PPTX, Markdown, and TXT.")
+        raise ValueError(f"Unsupported file type {extension!r}; supported types: PDF, DOCX, PPTX, Markdown, and TXT.")
     digest = hashlib.sha256(file_bytes).hexdigest()
     existing = TutorDocument.objects.filter(source_key=source_key).first()
     if existing and existing.content_sha256 == digest and existing.index_version == INDEX_VERSION and not force:

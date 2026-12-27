@@ -1,96 +1,18 @@
+"""Create the tutor conversation tables.
+
+This also copied data out of the legacy chatbot app when it was applied. That
+step was removed with the app; a new database has nothing to copy.
+"""
+
 from django.conf import settings
-from django.core.management.color import no_style
 from django.db import migrations, models
 import django.utils.timezone
 import django.db.models.deletion
-from itertools import islice
-
-
-def bulk_copy(queryset, target_model, convert_row, batch_size=1000):
-    iterator = queryset.iterator(chunk_size=batch_size)
-    while rows := list(islice(iterator, batch_size)):
-        target_model.objects.bulk_create(
-            [convert_row(row) for row in rows],
-            batch_size=batch_size,
-        )
-
-
-def copy_chatbot_data(apps, schema_editor):
-    """Copy chatbot records into tutor tables and leave chatbot data untouched."""
-    ChatbotKnowledge = apps.get_model("chatbot", "ChatbotKnowledge")
-    ChatSession = apps.get_model("chatbot", "ChatSession")
-    ChatMessage = apps.get_model("chatbot", "ChatMessage")
-    ResearchCache = apps.get_model("chatbot", "ResearchCache")
-
-    TutorKnowledge = apps.get_model("tutor", "TutorKnowledge")
-    TutorSession = apps.get_model("tutor", "TutorSession")
-    TutorMessage = apps.get_model("tutor", "TutorMessage")
-    TutorResearchCache = apps.get_model("tutor", "TutorResearchCache")
-
-    # These tables are new, so preserving primary keys provides a clear
-    # one-to-one correspondence while keeping sessions and messages linked.
-    bulk_copy(
-        ChatbotKnowledge.objects.all().order_by("pk"),
-        TutorKnowledge,
-        lambda row: TutorKnowledge(
-            id=row.pk,
-            category=row.category,
-            question=row.question,
-            answer=row.answer,
-            keywords=row.keywords,
-            is_active=row.is_active,
-            created_at=row.created_at,
-        ),
-    )
-
-    bulk_copy(
-        ChatSession.objects.all().order_by("pk"),
-        TutorSession,
-        lambda row: TutorSession(
-            id=row.pk,
-            user_id=row.user_id,
-            session_id=row.session_id,
-            title=row.title,
-            has_document=row.has_document,
-            created_at=row.created_at,
-        ),
-    )
-
-    bulk_copy(
-        ChatMessage.objects.all().order_by("pk"),
-        TutorMessage,
-        lambda row: TutorMessage(
-            id=row.pk,
-            session_id=row.session_id,
-            sender=row.sender,
-            content=row.content,
-            created_at=row.created_at,
-        ),
-    )
-
-    bulk_copy(
-        ResearchCache.objects.all().order_by("pk"),
-        TutorResearchCache,
-        lambda row: TutorResearchCache(
-            id=row.pk,
-            query=row.query,
-            result=row.result,
-            created_at=row.created_at,
-        ),
-    )
-
-    # Explicitly copied primary keys require advancing the new sequences.
-    connection = schema_editor.connection
-    models_to_reset = [TutorKnowledge, TutorSession, TutorMessage, TutorResearchCache]
-    with connection.cursor() as cursor:
-        for sql in connection.ops.sequence_reset_sql(no_style(), models_to_reset):
-            cursor.execute(sql)
 
 
 class Migration(migrations.Migration):
     dependencies = [
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
-        ("chatbot", "0004_chatsession_has_document"),
         ("tutor", "0001_pgvector_documents"),
     ]
 
@@ -148,5 +70,4 @@ class Migration(migrations.Migration):
                 ],
             },
         ),
-        migrations.RunPython(copy_chatbot_data, migrations.RunPython.noop),
     ]

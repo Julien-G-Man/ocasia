@@ -213,7 +213,7 @@ class AIClient:
 
         The temporary HTTP client is used only for outbound provider APIs that
         use raw HTTP. OpenAI and Anthropic SDK clients remain managed by this
-        AIClient instance. No internal FastAPI request is made.
+        AIClient instance.
         """
         async with httpx.AsyncClient(timeout=httpx.Timeout(timeout)) as client:
             result = await self.generate_content(

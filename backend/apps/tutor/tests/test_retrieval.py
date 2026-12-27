@@ -1,4 +1,6 @@
+import asyncio
 import tempfile
+import threading
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
@@ -69,11 +71,26 @@ class RAGEngineTests(SimpleTestCase):
 
 class StartupIndexingTests(SimpleTestCase):
     @patch("apps.tutor.retrieval.rag_engine.index_platform_knowledge")
-    def test_web_worker_indexes_platform_knowledge_at_startup(self, index_knowledge):
+    async def test_web_worker_indexes_platform_knowledge_off_the_event_loop(self, index_knowledge):
+        # uvicorn imports the app inside its event loop, where the ORM refuses to run.
+        ran_in_loop = []
+
+        def index():
+            try:
+                asyncio.get_running_loop()
+                ran_in_loop.append(True)
+            except RuntimeError:
+                ran_in_loop.append(False)
+            return 0
+
+        index_knowledge.side_effect = index
         config = apps.get_app_config("tutor")
-        with patch("apps.tutor.apps.sys.argv", ["gunicorn", "config.asgi:application"]):
+        with patch("apps.tutor.apps.sys.argv", ["uvicorn", "config.asgi:application"]):
             config.ready()
-        index_knowledge.assert_called_once_with()
+        for thread in threading.enumerate():
+            if thread.name == "platform-kb-indexing":
+                thread.join(5)
+        self.assertEqual(ran_in_loop, [False])
 
     @patch("apps.tutor.retrieval.rag_engine.index_platform_knowledge")
     def test_management_commands_do_not_index_platform_knowledge(self, index_knowledge):

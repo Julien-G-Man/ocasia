@@ -1,4 +1,4 @@
-"""Django's in-process AI engine, introduced alongside the FastAPI engine."""
+"""Django's in-process AI engine."""
 
 from .client import AIClient, APIIntegrationError, ai_client
 

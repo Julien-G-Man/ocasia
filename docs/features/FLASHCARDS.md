@@ -149,9 +149,9 @@ This release adds practical safeguards for high concurrency, especially during A
 
 - Flashcard generation and explanation run in-process through `apps.core.ai_engine`
   with the shared provider cascade.
-- Generation failures fall back to deterministic cards with `fallback_used: true`.
+- Generation failures return 502, 503 or 504 with an `error` message; there are no fallback cards.
 - Outbound provider HTTP clients use pooled connections and configurable timeouts.
-- The legacy FastAPI flashcard service is retired.
+- The FastAPI flashcard service is retired.
 
 ### Django/Data Layer
 

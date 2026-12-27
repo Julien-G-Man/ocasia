@@ -6,8 +6,6 @@ Django (`backend/.env`):
 
 - `SECRET_KEY`
 - `DEBUG`
-- `FASTAPI_BASE_URL`
-- `FASTAPI_SECRET`
 - `CORS_ALLOWED_ORIGINS`
 - `CSRF_TRUSTED_ORIGINS`
 - `ADMIN_EMAIL`
@@ -18,10 +16,9 @@ Django (`backend/.env`):
 - `PAYSTACK_PUBLIC_KEY` — Paystack public key (`pk_test_...` / `pk_live_...`)
 - `PAYSTACK_SECRET_KEY` — Paystack secret key, backend only, never expose to frontend
 
-Legacy FastAPI (`ai_service/.env` or process env; flashcards and Clash quiz generation only):
+AI providers (also in `backend/.env`):
 
-- `FASTAPI_SECRET`
-- `FASTAPI_ALLOWED_ORIGINS`
+- `OPENAI_API_KEY` — AI tutor and document embeddings
 - `AI_PROVIDER_ORDER` — comma-separated list of providers, e.g. `claude,nvidia_deepseek` (default: `nvidia_deepseek,nvidia_openai,claude`)
 - Claude: `CLAUDE_API_KEY` (**required to use Claude**), `CLAUDE_MODEL` (default: `claude-opus-4-6`)
 - NVIDIA DeepSeek: `NVIDIA_DEEPSEEK_API_KEY`, `NVIDIA_DEEPSEEK_MODEL`, `NVIDIA_DEEPSEEK_THINKING`
@@ -31,8 +28,7 @@ Legacy FastAPI (`ai_service/.env` or process env; flashcards and Clash quiz gene
 - Gemini: `GEMINI_API_KEY`, `GEMINI_API_URL`
 - HuggingFace: `HUGGING_FACE_API_TOKEN`, `HUGGING_FACE_MODEL`
 - `SEARCH_API_KEY` (or `TAVILY_API_KEY`) — Tavily web search key used by the `search_web` agent tool
-- `KB_SEARCH_PROVIDER` — KB retrieval backend: `tfidf` (default, no cost) or `openai`
-- `KB_FILE_PATH` — override path to the `platform_kb/` directory (optional; auto-resolved if unset)
+- `KB_FILE_PATH` — override path to the tutor's `platform_kb/` directory (optional)
 
 See `docs/architecture-design/AI_PROVIDERS.md` for full provider docs.
 
@@ -111,7 +107,5 @@ Dashboard/Admin:
 
 ## Important Behavior
 
-- Legacy FastAPI `/health` is public for probes.
-- Non-health legacy FastAPI routes require `X-Internal-Secret` from Django.
 - React warmup pings run on load and every 10 minutes.
 - Materials extraction/download can use Cloudinary signed URL fallback when raw asset URLs are restricted.

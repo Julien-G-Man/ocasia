@@ -47,7 +47,7 @@ class TutorDocumentUploadSerializer(serializers.Serializer):
         extension = Path(uploaded_file.name).suffix.casefold()
         if extension not in SUPPORTED_EXTENSIONS:
             raise serializers.ValidationError(
-                "Unsupported file type. Upload PDF, PPTX, Markdown, or TXT."
+                "Unsupported file type. Upload PDF, DOCX, PPTX, Markdown, or TXT."
             )
         return uploaded_file
 

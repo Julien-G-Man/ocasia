@@ -85,7 +85,6 @@ INSTALLED_APPS = [
     # Locals
     'apps.core',
     'apps.accounts',
-    'apps.chatbot',
     'apps.tutor',
     'apps.quiz',
     'apps.flashcards',
@@ -247,10 +246,6 @@ SITE_NAME="Ocasia"
 _frontend_url_default = "http://localhost:3000" if DEBUG else "https://ocasia.live"
 FRONTEND_URL = os.getenv("FRONTEND_URL", _frontend_url_default)
 
-FASTAPI_BASE_URL = os.getenv("FASTAPI_BASE_URL", "http://localhost:8001")
-FASTAPI_BASE_URLS = os.getenv("FASTAPI_BASE_URLS", "")
-FASTAPI_URL = FASTAPI_BASE_URL
-FASTAPI_SECRET = os.getenv("FASTAPI_SECRET")
 CHATBOT_MAX_TOKENS = int(os.getenv("CHATBOT_MAX_TOKENS", "1200"))
 
 AZURE_OPENAI_API_KEY = os.getenv("AZURE_OPENAI_API_KEY")

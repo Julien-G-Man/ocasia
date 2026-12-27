@@ -15,26 +15,26 @@ creates the document/chunk tables:
 
 ```powershell
 cd backend
-python manage.py migrate
+uv run manage.py migrate
 ```
 
 Index a directory of PDFs, PowerPoint `.pptx`, Markdown, and text files
 (directories are scanned recursively):
 
 ```powershell
-python manage.py index_rag_documents .\rag_sources
+uv run manage.py index_rag_documents .\rag_sources
 ```
 
 Index active public Materials records as well:
 
 ```powershell
-python manage.py index_rag_documents --materials
+uv run manage.py index_rag_documents --materials
 ```
 
 Both sources can be indexed in one run:
 
 ```powershell
-python manage.py index_rag_documents .\rag_sources --materials
+uv run manage.py index_rag_documents .\rag_sources --materials
 ```
 
 The command extracts PDF pages, PowerPoint slides, or UTF-8 text, splits text into

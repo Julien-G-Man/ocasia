@@ -140,8 +140,8 @@ Migration `0003_backfill_topic_performance` automatically populates `TopicPerfor
 
 A management command is also available for manual re-sync after a DB restore:
 ```
-python manage.py backfill_topic_performance
-python manage.py backfill_topic_performance --dry-run
+uv run manage.py backfill_topic_performance
+uv run manage.py backfill_topic_performance --dry-run
 ```
 
 ## Exam Simulation Mode
