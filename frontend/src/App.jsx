@@ -22,6 +22,7 @@ import AdminActivity from "./pages/Dashboards/AdminActivity";
 import AdminRatings from "./pages/Dashboards/AdminRatings";
 import CreateQuiz from "./pages/Quiz/CreateQuiz";
 import Quiz from "./pages/Quiz/Quiz";
+import QuizById from "./pages/Quiz/QuizById";
 import QuizResults from "./pages/Quiz/QuizResults";
 import QuizHistory from "./pages/Quiz/QuizHistory";
 import FlashcardDecks from "./pages/Flashcards/FlashcardDecks";
@@ -133,6 +134,7 @@ function App() {
             <Route path="/quiz" element={<ProtectedRoute><QuizHistory /></ProtectedRoute>} />
             <Route path="/quiz/create" element={<ProtectedRoute><CreateQuiz /></ProtectedRoute>} />
             <Route path="/quiz/play" element={<ProtectedRoute><Quiz /></ProtectedRoute>} />
+            <Route path="/quiz/play/:quizId" element={<ProtectedRoute><QuizById /></ProtectedRoute>} />
             <Route path="/quiz/results" element={<ProtectedRoute><QuizResults /></ProtectedRoute>} />
 
             <Route path="/flashcards" element={<ProtectedRoute><FlashcardDecks /></ProtectedRoute>} />
