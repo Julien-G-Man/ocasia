@@ -22,7 +22,9 @@ _DEFAULTS = {
     "DEEPSEEK_API_KEY": "",
     "DEEPSEEK_API_URL": "https://api.deepseek.com/v1/chat/completions",
     "GEMINI_API_KEY": "",
-    "GEMINI_API_URL": "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+    "GEMINI_MODEL": "gemini-4-hydrogen",
+    "GEMINI_URL": "https://generativelanguage.googleapis.com/v1beta/interactions",
+    "GEMINI_THINKING_ROOM": 2048,  # thinking tokens count against max_output_tokens
     "HUGGING_FACE_API_URL_TEMPLATE": "https://api-inference.huggingface.co/models/{model}",
     "HUGGING_FACE_MODEL": "mistralai/Mixtral-8x7B-Instruct-v0.1",
 }

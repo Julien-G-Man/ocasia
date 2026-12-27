@@ -10,7 +10,7 @@ from .utils import _coerce_text, _extract_json_substring
 logger = logging.getLogger(__name__)
 
 DEFAULT_TIMEOUT = 30  # seconds — large-document prompts can take 15-25s to process
-DEFAULT_PROVIDER_ORDER = ["openai", "nvidia_deepseek", "nvidia_openai", "claude"]
+DEFAULT_PROVIDER_ORDER = ["openai",  "claude", "gemini", "nvidia_deepseek", "nvidia_openai",]
 
 
 class APIIntegrationError(Exception):
@@ -97,7 +97,9 @@ class AIClient:
 
         # --- Gemini ---
         self.gemini_key = settings.GEMINI_API_KEY
-        self.gemini_url = settings.GEMINI_API_URL
+        self.gemini_model = settings.GEMINI_MODEL
+        self.gemini_url = settings.GEMINI_URL
+        self.gemini_thinking_room = settings.GEMINI_THINKING_ROOM
 
         # --- HuggingFace ---
         self.hf_token = settings.HUGGING_FACE_API_TOKEN
@@ -787,13 +789,30 @@ class AIClient:
         return resp.text
 
     async def _call_gemini(self, client: httpx.AsyncClient, prompt: str, max_tokens: int, timeout: int = DEFAULT_TIMEOUT) -> str:
-        if not self.gemini_key or not self.gemini_url:
+        """Call Gemini through the Interactions API."""
+        if not self.gemini_key:
             raise APIIntegrationError("Gemini not configured")
-        headers = {"Authorization": f"Bearer {self.gemini_key}", "Content-Type": "application/json"}
-        payload = {"prompt": prompt, "max_output_tokens": max_tokens}
+        payload = {
+            "model": self.gemini_model,
+            "input": prompt,
+            "system_instruction": self._system_msg(prompt),
+            "generation_config": {"max_output_tokens": max_tokens + self.gemini_thinking_room, "thinking_level": "low"},
+            "store": False,  # prompts can hold a student's study material
+        }
+        headers = {"x-goog-api-key": self.gemini_key}
         resp = await client.post(self.gemini_url, headers=headers, json=payload, timeout=timeout)
-        resp.raise_for_status()
-        return resp.text
+        if resp.status_code != 200:
+            raise APIIntegrationError(f"Gemini API error {resp.status_code}: {resp.text[:300]}")
+
+        data = resp.json()
+        text = "".join(
+            block.get("text", "")
+            for step in data.get("steps", []) if step.get("type") == "model_output"
+            for block in step.get("content", []) if block.get("type") == "text"
+        ).strip()
+        if not text:
+            raise APIIntegrationError(f"Gemini returned no text (status={data.get('status')})")
+        return text
 
     async def _call_huggingface(self, client: httpx.AsyncClient, prompt: str, max_tokens: int, timeout: int = DEFAULT_TIMEOUT) -> str:
         if not self.hf_token:

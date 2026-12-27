@@ -26,7 +26,7 @@ Provider order is set at startup via `AI_PROVIDER_ORDER` env var or the default
 | `nvidia_deepseek` | `NVIDIA_DEEPSEEK_API_KEY`, `NVIDIA_DEEPSEEK_MODEL`, `NVIDIA_DEEPSEEK_THINKING` | OpenAI-compatible endpoint         |
 | `nvidia_openai`   | `NVIDIA_OPENAI_API_KEY`, `NVIDIA_OPENAI_MODEL`                          | OpenAI-compatible endpoint         |
 | `deepseek`        | `DEEPSEEK_API_KEY`, `DEEPSEEK_API_URL`                                  |                                    |
-| `gemini`          | `GEMINI_API_KEY`, `GEMINI_API_URL`                                      |                                    |
+| `gemini`          | `GEMINI_API_KEY`, `GEMINI_MODEL`                                        | Interactions API                   |
 | `huggingface`     | `HUGGING_FACE_API_TOKEN`, `HUGGING_FACE_MODEL`                          |                                    |
 
 A provider is silently skipped when its API key is missing — no error is raised, the

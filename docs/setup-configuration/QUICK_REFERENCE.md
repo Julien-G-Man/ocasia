@@ -24,7 +24,7 @@ AI providers (also in `backend/.env`):
 - NVIDIA DeepSeek: `NVIDIA_DEEPSEEK_API_KEY`, `NVIDIA_DEEPSEEK_MODEL`, `NVIDIA_DEEPSEEK_THINKING`
 - NVIDIA OpenAI: `NVIDIA_OPENAI_API_KEY`, `NVIDIA_OPENAI_MODEL`
 - DeepSeek: `DEEPSEEK_API_KEY`, `DEEPSEEK_API_URL`
-- Gemini: `GEMINI_API_KEY`, `GEMINI_API_URL`
+- Gemini: `GEMINI_API_KEY`, `GEMINI_MODEL`
 - HuggingFace: `HUGGING_FACE_API_TOKEN`, `HUGGING_FACE_MODEL`
 - `SEARCH_API_KEY` (or `TAVILY_API_KEY`) — Tavily web search key used by the `search_web` agent tool
 - `KB_FILE_PATH` — override path to the tutor's `platform_kb/` directory (optional)
