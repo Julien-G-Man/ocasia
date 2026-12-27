@@ -102,7 +102,7 @@ class AgentStudyContentAdapterTests(SimpleTestCase):
         retrieve.return_value = "[Source: biology.pdf, page: 2]\n" + STUDY_TEXT
         quiz_service.return_value = {"mcq_questions": []}
         await agent_generate_quiz(subject="photosynthesis", num_mcq=1, num_short=0)
-        retrieve.assert_awaited_once_with("photosynthesis")
+        retrieve.assert_awaited_once_with("photosynthesis", None)
         self.assertEqual(quiz_service.await_args.kwargs["source_type"], "retrieval")
 
     @patch("apps.tutor.agent.tools.content._retrieved_study_text", new_callable=AsyncMock)
@@ -111,5 +111,5 @@ class AgentStudyContentAdapterTests(SimpleTestCase):
         retrieve.return_value = STUDY_TEXT
         service.return_value = {"cards": []}
         await agent_generate_flashcards(subject="photosynthesis")
-        retrieve.assert_awaited_once_with("photosynthesis")
+        retrieve.assert_awaited_once_with("photosynthesis", None)
         self.assertEqual(service.await_args.kwargs["text"], STUDY_TEXT)

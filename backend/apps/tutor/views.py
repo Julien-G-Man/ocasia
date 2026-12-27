@@ -292,6 +292,7 @@ class TutorQuizFromAgentView(APIView):
                     num_short=0,
                     difficulty=difficulty,
                     on_step=steps.put_nowait,
+                    session_id=session.session_id if session else None,
                 ),
                 num_questions=num_questions,
                 time_limit=time_limit,

@@ -63,6 +63,7 @@ class TutorQuizFromAgentTests(TransactionTestCase):
         message = TutorMessage.objects.get(session=self.session)
         self.assertEqual(message.quiz, quiz)
         self.assertIn(link, message.content)
+        self.assertEqual(generate.await_args.kwargs["session_id"], "quiz-session")
 
     @patch(GENERATE, new_callable=AsyncMock, side_effect=APIIntegrationError("key sk-secret rejected"))
     def test_a_failure_is_reported_to_the_student_and_the_agent(self, generate):
