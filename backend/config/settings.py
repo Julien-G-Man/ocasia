@@ -17,9 +17,11 @@ from dotenv import load_dotenv
 from pathlib import Path
 from corsheaders.defaults import default_headers
 
+from config.env_values import strip_env_values
 from config.redis_url import usable_redis_url
 
 load_dotenv()
+strip_env_values(os.environ)
 
 # ---------------------------------------------------------------------------
 # Sentry — error tracking and performance monitoring
