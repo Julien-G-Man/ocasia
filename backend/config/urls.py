@@ -27,7 +27,6 @@ urlpatterns = [
     path('health/', HealthCheckView.as_view(), name="health"),
     path('admin/', admin.site.urls),
     
-    path('api/', include("apps.chatbot.urls")),
     path('api/', include("apps.tutor.urls")),
     path('api/', include("apps.quiz.urls")),
     path('api/', include("apps.flashcards.urls")),

@@ -33,7 +33,7 @@ def discover_test_apps() -> list[str]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run tests for selected Django apps.")
-    parser.add_argument("apps", nargs="*", help="App names, e.g. tutor chatbot")
+    parser.add_argument("apps", nargs="*", help="App names, e.g. tutor quiz")
     parser.add_argument("--all", action="store_true", help="Run every app that contains tests")
     parser.add_argument("--list", action="store_true", help="List apps that contain tests")
     parser.add_argument("--keepdb", action="store_true", help="Reuse Django's test database")

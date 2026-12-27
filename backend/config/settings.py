@@ -85,7 +85,6 @@ INSTALLED_APPS = [
     # Locals
     'apps.core',
     'apps.accounts',
-    'apps.chatbot',
     'apps.tutor',
     'apps.quiz',
     'apps.flashcards',
