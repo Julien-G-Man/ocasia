@@ -6,6 +6,7 @@ Django (`backend/.env`):
 
 - `SECRET_KEY`
 - `DEBUG`
+- `DEV_DATABASE_URL` — development database used when `DEBUG=True`, instead of `POSTGRES_*`
 - `CORS_ALLOWED_ORIGINS`
 - `CSRF_TRUSTED_ORIGINS`
 - `ADMIN_EMAIL`
