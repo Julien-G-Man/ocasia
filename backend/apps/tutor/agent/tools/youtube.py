@@ -36,7 +36,7 @@ def _fetch_transcript_sync(video_id: str) -> str:
         logger.error("youtube-transcript-api not installed. video_id=%s", video_id)
         raise ValueError(
             "youtube-transcript-api is not installed. "
-            "Add it to requirements.txt and redeploy."
+            "Add it to pyproject.toml and redeploy."
         )
 
     logger.info("[agent:youtube] fetching transcript video_id=%s", video_id)
