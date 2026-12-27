@@ -9,10 +9,11 @@ from rest_framework.test import APIRequestFactory, force_authenticate
 
 from apps.accounts.models import User
 from apps.core.ai_engine import APIIntegrationError
-from apps.quiz.models import QuizSession, QuizTopicSchedule, TopicPerformance
+from apps.quiz.models import GeneratedQuiz, QuizSession, QuizTopicSchedule, TopicPerformance
 from apps.quiz.utils.download_helpers import HAS_REPORTLAB
 from apps.quiz.views import (
     DueTopicsView,
+    GeneratedQuizView,
     QuizDownloadView,
     QuizExtractTextView,
     QuizGenerateView,
@@ -65,6 +66,9 @@ class QuizGenerateViewTests(TestCase):
         self.assertEqual(response.data["time_limit"], 15)
         self.assertIsNone(response.data["created_at"])
         self.assertEqual(response.data["source_filename"], "notes.pdf")
+        stored = GeneratedQuiz.objects.get(id=response.data["id"])
+        self.assertEqual((stored.user, stored.status), (self.user, GeneratedQuiz.READY))
+        self.assertEqual(stored.quiz_data["time_limit"], 15)
 
         generate_quiz.assert_awaited_once()
         kwargs = generate_quiz.await_args.kwargs
@@ -518,3 +522,42 @@ class DueTopicsViewTests(TestCase):
         response = DueTopicsView.as_view()(request)
 
         self.assertEqual(response.status_code, 401)
+
+
+class GeneratedQuizViewTests(TestCase):
+    def setUp(self):
+        self.factory = APIRequestFactory()
+        self.user = User.objects.create_user(email="owner@example.com", username="owner")
+
+    def _quiz(self, **fields):
+        return GeneratedQuiz.objects.create(user=self.user, subject="Biology", **fields)
+
+    def _get(self, quiz_id, user=None):
+        request = self.factory.get(f"/api/quiz/generated/{quiz_id}/")
+        force_authenticate(request, user=user or self.user)
+        return GeneratedQuizView.as_view()(request, quiz_id=quiz_id)
+
+    def test_returns_the_questions_once_ready(self):
+        quiz = self._quiz(status=GeneratedQuiz.READY, quiz_data={"mcq_questions": [1]})
+
+        response = self._get(quiz.id)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["status"], "ready")
+        self.assertEqual(response.data["quiz_data"], {"mcq_questions": [1]})
+
+    def test_hides_the_quiz_from_other_users(self):
+        quiz = self._quiz(status=GeneratedQuiz.READY)
+        other = User.objects.create_user(email="other@example.com", username="other")
+
+        self.assertEqual(self._get(quiz.id, user=other).status_code, 404)
+
+    def test_a_generation_that_never_finished_is_reported_as_failed(self):
+        quiz = self._quiz()
+        self.assertEqual(self._get(quiz.id).data["status"], "generating")
+
+        GeneratedQuiz.objects.filter(id=quiz.id).update(created_at=timezone.now() - timedelta(minutes=11))
+
+        response = self._get(quiz.id)
+        self.assertEqual(response.data["status"], "failed")
+        self.assertIn("interrupted", response.data["error"])

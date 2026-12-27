@@ -68,6 +68,14 @@ class TutorMessage(models.Model):
     )
     sender = models.CharField(max_length=10, choices=TUTOR_MESSAGE_TYPES)
     content = models.TextField()
+    # Set on the message that reports on a quiz; its text follows the quiz status.
+    quiz = models.ForeignKey(
+        "quiz.GeneratedQuiz",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="tutor_messages",
+    )
     created_at = models.DateTimeField(default=timezone.now, editable=False)
 
     class Meta:
