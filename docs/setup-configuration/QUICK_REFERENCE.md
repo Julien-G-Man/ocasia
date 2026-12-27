@@ -20,12 +20,11 @@ AI providers (also in `backend/.env`):
 
 - `OPENAI_API_KEY` — AI tutor and document embeddings
 - `AI_PROVIDER_ORDER` — comma-separated list of providers, e.g. `claude,nvidia_deepseek` (default: `nvidia_deepseek,nvidia_openai,claude`)
-- Claude: `CLAUDE_API_KEY` (**required to use Claude**), `CLAUDE_MODEL` (default: `claude-opus-4-6`)
+- Claude: `CLAUDE_API_KEY` (**required to use Claude**), `CLAUDE_MODEL` (default: `claude-sonnet-5-6`)
 - NVIDIA DeepSeek: `NVIDIA_DEEPSEEK_API_KEY`, `NVIDIA_DEEPSEEK_MODEL`, `NVIDIA_DEEPSEEK_THINKING`
 - NVIDIA OpenAI: `NVIDIA_OPENAI_API_KEY`, `NVIDIA_OPENAI_MODEL`
-- Azure OpenAI: `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_DEPLOYMENT`, `AZURE_OPENAI_API_VERSION`
-- DeepSeek: `DEEPSEEK_API_KEY`, `DEEPSEEK_API_URL`
-- Gemini: `GEMINI_API_KEY`, `GEMINI_API_URL`
+- DeepSeek: `DEEPSEEK_API_KEY`, `DEEPSEEK_MODEL`
+- Gemini: `GEMINI_API_KEY`, `GEMINI_MODEL`
 - HuggingFace: `HUGGING_FACE_API_TOKEN`, `HUGGING_FACE_MODEL`
 - `SEARCH_API_KEY` (or `TAVILY_API_KEY`) — Tavily web search key used by the `search_web` agent tool
 - `KB_FILE_PATH` — override path to the tutor's `platform_kb/` directory (optional)

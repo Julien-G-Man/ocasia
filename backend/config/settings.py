@@ -17,7 +17,11 @@ from dotenv import load_dotenv
 from pathlib import Path
 from corsheaders.defaults import default_headers
 
+from config.env_values import strip_env_values
+from config.redis_url import usable_redis_url
+
 load_dotenv()
+strip_env_values(os.environ)
 
 # ---------------------------------------------------------------------------
 # Sentry — error tracking and performance monitoring
@@ -126,7 +130,7 @@ TEMPLATES = [
 
 ASGI_APPLICATION = "config.asgi.application"
 
-REDIS_URL = os.getenv("REDIS_URL", "")
+REDIS_URL = usable_redis_url(os.getenv("REDIS_URL", ""))
 
 if REDIS_URL:
     # Production / local dev with Redis — multi-worker safe
@@ -247,12 +251,6 @@ _frontend_url_default = "http://localhost:3000" if DEBUG else "https://ocasia.li
 FRONTEND_URL = os.getenv("FRONTEND_URL", _frontend_url_default)
 
 CHATBOT_MAX_TOKENS = int(os.getenv("CHATBOT_MAX_TOKENS", "1200"))
-
-AZURE_OPENAI_API_KEY = os.getenv("AZURE_OPENAI_API_KEY")
-AZURE_OPENAI_ENDPOINT = os.getenv("AZURE_OPENAI_ENDPOINT")
-AZURE_OPENAI_DEPLOYMENT = os.getenv("AZURE_OPENAI_DEPLOYMENT")
-AZURE_OPENAI_API_VERSION = os.getenv("AZURE_OPENAI_API_VERSION")
-
 
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 TUTOR_MODEL = os.getenv("TUTOR_MODEL", "gpt-4o-mini")

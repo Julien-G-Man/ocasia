@@ -11,12 +11,15 @@ provider that returns a non-empty response wins. If every provider fails, an
 `raise_on_error=False`).
 
 ```
-Request → nvidia_deepseek → nvidia_openai → claude   (default order)
-               ↓ fail            ↓ fail         ↓ success → response
+Request → openai → claude → gemini → nvidia_deepseek → nvidia_openai   (default order)
+             ↓ fail   ↓ fail   ↓ success → response
 ```
 
-Provider order is set at startup via `AI_PROVIDER_ORDER` env var or the default
-`["nvidia_deepseek", "nvidia_openai", "claude"]`.
+Provider order is the default in `apps/core/config.py`; an `AI_PROVIDER_ORDER` env var overrides it.
+
+Only API keys and model names need to be in the environment. URLs and default models live in
+`apps/core/config.py`. A provider uses its default model when none is set, and retries with the
+default once when the configured model fails.
 
 ## Supported Providers
 
@@ -25,9 +28,8 @@ Provider order is set at startup via `AI_PROVIDER_ORDER` env var or the default
 | `claude`          | `CLAUDE_API_KEY`, `CLAUDE_MODEL`                                        | Anthropic SDK; see section below   |
 | `nvidia_deepseek` | `NVIDIA_DEEPSEEK_API_KEY`, `NVIDIA_DEEPSEEK_MODEL`, `NVIDIA_DEEPSEEK_THINKING` | OpenAI-compatible endpoint         |
 | `nvidia_openai`   | `NVIDIA_OPENAI_API_KEY`, `NVIDIA_OPENAI_MODEL`                          | OpenAI-compatible endpoint         |
-| `azure`           | `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_DEPLOYMENT`, `AZURE_OPENAI_API_VERSION` | Has content-filter fallback        |
-| `deepseek`        | `DEEPSEEK_API_KEY`, `DEEPSEEK_API_URL`                                  |                                    |
-| `gemini`          | `GEMINI_API_KEY`, `GEMINI_API_URL`                                      |                                    |
+| `deepseek`        | `DEEPSEEK_API_KEY`, `DEEPSEEK_MODEL`                                    | Not in the default order           |
+| `gemini`          | `GEMINI_API_KEY`, `GEMINI_MODEL`                                        | Interactions API                   |
 | `huggingface`     | `HUGGING_FACE_API_TOKEN`, `HUGGING_FACE_MODEL`                          |                                    |
 
 A provider is silently skipped when its API key is missing — no error is raised, the
@@ -44,18 +46,17 @@ reused across requests so the underlying HTTP connection pool stays warm.
 | Variable       | Required | Default             | Description                        |
 |----------------|----------|---------------------|------------------------------------|
 | `CLAUDE_API_KEY` | Yes    | —                   | Anthropic API key                  |
-| `CLAUDE_MODEL`   | No     | `claude-opus-4-6`   | Model ID — see valid IDs below     |
+| `CLAUDE_MODEL`   | No     | `claude-sonnet-5-6` | Model ID — see valid IDs below     |
 
 ### Valid model IDs
 
 | Model              | ID                    |
 |--------------------|-----------------------|
-| Claude Opus 4.6    | `claude-opus-4-6`     |
-| Claude Sonnet 4.6  | `claude-sonnet-4-6`   |
-| Claude Haiku 4.5   | `claude-haiku-4-5`    |
+| Claude Opus 5.6    | `claude-opus-5-6`     |
+| Claude Sonnet 5.6  | `claude-sonnet-5-6`   |
+| Claude Haiku 5.5   | `claude-haiku-5-5`    |
 
-Do **not** append date suffixes (e.g. `claude-opus-4-6-20250514`) — that will cause a
-404 error.
+Use the IDs exactly as written.
 
 ### Minimal local setup
 
@@ -64,7 +65,7 @@ Add to `backend/.env`:
 ```bash
 CLAUDE_API_KEY=sk-ant-...
 # Optional — override the model
-# CLAUDE_MODEL=claude-sonnet-4-6
+# CLAUDE_MODEL=claude-sonnet-5-6
 ```
 
 To make Claude the first (or only) provider:

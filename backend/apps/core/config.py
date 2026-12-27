@@ -11,7 +11,9 @@ _DEFAULTS = {
     "OPENAI_API_KEY": "",
     "OPENAI_MODEL": "gpt-4o-mini",
     "CLAUDE_API_KEY": "",
-    "CLAUDE_MODEL": "claude-sonnet-4-20250514",
+    "CLAUDE_MODEL": "claude-sonnet-5-6",
+    "CLAUDE_API_URL": "https://api.anthropic.com",
+    "CLAUDE_THINKING_ROOM": 2048,  # thinking tokens count against max_tokens
     "NVIDIA_OPENAI_API_KEY": "",
     "NVIDIA_OPENAI_API_URL": "https://integrate.api.nvidia.com/v1/chat/completions",
     "NVIDIA_OPENAI_MODEL": "openai/gpt-oss-20b",
@@ -19,14 +21,13 @@ _DEFAULTS = {
     "NVIDIA_DEEPSEEK_API_URL": "https://integrate.api.nvidia.com/v1/chat/completions",
     "NVIDIA_DEEPSEEK_MODEL": "deepseek-ai/deepseek-v3.2",
     "NVIDIA_DEEPSEEK_THINKING": True,
-    "AZURE_OPENAI_API_KEY": "",
-    "AZURE_OPENAI_ENDPOINT": "",
-    "AZURE_OPENAI_DEPLOYMENT": "gpt-4o-mini-deployment",
-    "AZURE_OPENAI_API_VERSION": "2025-01-01-preview",
     "DEEPSEEK_API_KEY": "",
+    "DEEPSEEK_MODEL": "deepseek-chat",
     "DEEPSEEK_API_URL": "https://api.deepseek.com/v1/chat/completions",
     "GEMINI_API_KEY": "",
-    "GEMINI_API_URL": "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+    "GEMINI_MODEL": "gemini-4-hydrogen",
+    "GEMINI_URL": "https://generativelanguage.googleapis.com/v1beta/interactions",
+    "GEMINI_THINKING_ROOM": 2048,  # thinking tokens count against max_output_tokens
     "HUGGING_FACE_API_URL_TEMPLATE": "https://api-inference.huggingface.co/models/{model}",
     "HUGGING_FACE_MODEL": "mistralai/Mixtral-8x7B-Instruct-v0.1",
 }
@@ -34,6 +35,10 @@ _DEFAULTS = {
 
 class AISettings:
     """AI provider settings, read from Django settings or the environment."""
+
+    def default(self, name: str):
+        """The built-in value, used when the configured one is missing or fails."""
+        return _DEFAULTS[name]
 
     def __getattr__(self, name: str):
         if name == "OPENAI_MODEL":
@@ -64,7 +69,7 @@ class AISettings:
                 getattr(django_settings, "AI_PROVIDER_ORDER", None)
                 or os.getenv("AI_PROVIDER_ORDER")
                 or os.getenv("AI_PROVIDER_PRIORITY")
-                or "nvidia_openai,nvidia_deepseek,claude,azure,deepseek,gemini,huggingface"
+                or "openai,claude,gemini,nvidia_deepseek,nvidia_openai"
             )
             return [item.strip() for item in value.split(",") if item.strip()]
 
@@ -74,7 +79,7 @@ class AISettings:
         configured = getattr(django_settings, name, None)
         if configured is None:
             configured = os.getenv(name)
-        return default if configured is None else configured
+        return default if configured in (None, "") else configured
 
 
 settings = AISettings()
