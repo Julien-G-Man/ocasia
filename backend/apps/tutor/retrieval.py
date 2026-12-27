@@ -118,6 +118,22 @@ class RAGEngine:
         return [item for _, item in sorted(ranked, key=lambda pair: pair[0], reverse=True)]
 
     @staticmethod
+    def _visible_chunks(chunks, *, source_type: str | None, session_id: str | None, include_platform_kb: bool):
+        """Limit chunks to what this search may see; other chats' uploads never are."""
+        from django.db.models import Q
+
+        if source_type:
+            return chunks.filter(metadata__source_type=source_type)
+        allowed = []
+        if include_platform_kb:
+            allowed.append(Q(metadata__source_type="platform_kb"))
+        if session_id:
+            allowed.append(Q(metadata__session_id=session_id))
+        if not allowed:
+            return chunks.none()
+        return chunks.filter(Q(*allowed, _connector=Q.OR))
+
+    @staticmethod
     def _hybrid_search(
         query_vector: list[float],
         query: str,
@@ -125,23 +141,18 @@ class RAGEngine:
         candidate_limit: int,
         source_type: str | None,
         session_id: str | None,
+        include_platform_kb: bool = True,
     ) -> list[dict]:
-        from django.db.models import Q
         from pgvector.django import CosineDistance
 
         from apps.tutor.models import TutorDocumentChunk
 
-        chunks = TutorDocumentChunk.objects.select_related("document")
-        if source_type:
-            chunks = chunks.filter(metadata__source_type=source_type)
-        elif session_id:
-            chunks = chunks.filter(
-                Q(metadata__source_type="platform_kb")
-                | Q(metadata__session_id=session_id)
-            )
-        else:
-            # A search without an active tutor session can only see public KB.
-            chunks = chunks.filter(metadata__source_type="platform_kb")
+        chunks = RAGEngine._visible_chunks(
+            TutorDocumentChunk.objects.select_related("document"),
+            source_type=source_type,
+            session_id=session_id,
+            include_platform_kb=include_platform_kb,
+        )
         vector_rows = list(
             chunks
             .annotate(distance=CosineDistance("embedding", query_vector))
@@ -190,6 +201,7 @@ class RAGEngine:
         top_k: int = 5,
         source_type: str | None = None,
         session_id: str | None = None,
+        include_platform_kb: bool = True,
     ) -> list[dict]:
         query = query.strip()
         if not query:
@@ -202,6 +214,7 @@ class RAGEngine:
             self.candidate_limit,
             source_type,
             session_id,
+            include_platform_kb,
         )
 
 

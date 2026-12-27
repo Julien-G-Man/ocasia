@@ -98,11 +98,19 @@ async def evaluate_answer(question: str, correct_answer: str, user_answer: str) 
         }
 
 
-async def _retrieved_study_text(query: str, top_k: int = 8) -> str:
-    """Use the shared corpus as fallback context for chat-generated study content."""
+async def _retrieved_study_text(query: str, session_id: str | None, top_k: int = 8) -> str:
+    """Passages from the files the student uploaded in this chat, if any.
+
+    The platform help files are left out: they answer questions about Ocasia,
+    and would otherwise become the subject of every quiz.
+    """
     from apps.tutor.retrieval import rag_engine
 
-    passages = await rag_engine.search(query, top_k=top_k)
+    if not session_id:
+        return ""
+    passages = await rag_engine.search(
+        query, top_k=top_k, session_id=session_id, include_platform_kb=False
+    )
     return "\n\n".join(
         f"[Source: {item['source']}, page: {item['page']}]\n{item['text']}"
         for item in passages
@@ -118,6 +126,7 @@ async def generate_quiz(
     source_type: str = "text",
     source_title: str = "",
     on_step=None,
+    session_id: str | None = None,
 ) -> dict:
     """Pass chat or retrieved context to the quiz-domain AI Engine service."""
     from apps.quiz.services import generate_quiz as quiz_service
@@ -126,9 +135,9 @@ async def generate_quiz(
         raise ValueError("Subject is required.")
     on_step = on_step or (lambda label: None)
     if len((study_text or "").strip()) < 30:
-        on_step("Looking through study material")
+        on_step("Checking your uploaded files")
         try:
-            study_text = await _retrieved_study_text(subject)
+            study_text = await _retrieved_study_text(subject, session_id)
             if study_text:
                 source_type = "retrieval"
         except Exception:
@@ -155,6 +164,7 @@ async def generate_flashcards(
     num_cards: int = 10,
     difficulty: str = "intermediate",
     prompt: str = "",
+    session_id: str | None = None,
 ) -> dict:
     """Pass chat or retrieved context to the flashcard-domain AI Engine service."""
     from apps.flashcards.services import generate_flashcards as flashcard_service
@@ -163,12 +173,12 @@ async def generate_flashcards(
         raise ValueError("Subject is required.")
     if len((text or "").strip()) < 30:
         try:
-            text = await _retrieved_study_text(subject)
-        except Exception as exc:
+            text = await _retrieved_study_text(subject, session_id)
+        except Exception:
             logger.exception("Could not retrieve study context for flashcard generation")
-            raise ValueError("Could not access indexed study materials. Provide the study text directly.") from exc
+            text = ""
     if len((text or "").strip()) < 30:
-        raise ValueError("Provide study material or an indexed document topic to create flashcards.")
+        text = f"Topic: {subject}\nCreate flashcards using established subject-matter knowledge."
     return await flashcard_service(
         text=text,
         subject=subject,

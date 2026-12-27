@@ -111,7 +111,7 @@ class TutorAgent:
             output, error = '{"error":"Unknown tool."}', "Unknown tool."
         else:
             tool_args = call.get("args") or {}
-            if name == "search_document":
+            if name in {"search_document", "generate_flashcards"}:
                 tool_args["session_id"] = self.session_id
             elif name == "get_user_performance":
                 tool_args["user_id"] = self.user_id

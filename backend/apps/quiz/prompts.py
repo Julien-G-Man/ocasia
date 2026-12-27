@@ -10,7 +10,7 @@ _SOURCE_CONTEXT = {
         "It may contain OCR/PDF artifacts; infer the intended meaning naturally."
     ),
     "text": "The study material was typed or pasted directly by the student.",
-    "retrieval": "The study material consists of passages retrieved from the indexed study corpus.",
+    "retrieval": "The study material is passages from files the student uploaded in this chat.",
 }
 
 _FORMATTING = """Formatting:
@@ -27,6 +27,14 @@ def build_quiz_prompt(
     num_short: int, source_type: str = "text", source_title: str = "",
 ) -> str:
     source = _SOURCE_CONTEXT.get(source_type, _SOURCE_CONTEXT["text"]).format(title=source_title or "")
+    if source_type == "retrieval":
+        # The passages are only the closest matches, so they may be about something else.
+        grounding = (
+            "Write every question about the Subject. Use the study material where it covers the Subject; "
+            "otherwise ignore it and rely on established knowledge. Explain each answer clearly and concisely."
+        )
+    else:
+        grounding = "Every answer must be supported by the study material and include a clear, concise explanation."
     return f"""You are Ocasia's Quiz Engine. Generate a quiz based on the supplied study material.
 
 Subject: {subject}
@@ -36,7 +44,7 @@ Source context: {source}
 Requirements:
 - Generate exactly {num_mcq} multiple-choice questions and {num_short} short-answer questions.
 - Each MCQ must have exactly four options (A, B, C, D); its answer must be the correct option letter.
-- Every answer must be supported by the study material and include a clear, concise explanation.
+- {grounding}
 {_FORMATTING}
 Return ONLY valid JSON in this exact shape:
 {{
