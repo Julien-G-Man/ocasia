@@ -14,6 +14,12 @@ class AgentToolRegistryTests(SimpleTestCase):
         self.assertIn("get_user_performance", names)
         self.assertIn("list_library_materials", names)
 
+    def test_quizzes_are_only_created_through_the_form(self):
+        # A quiz the agent generated itself would never reach the student.
+        names = {tool.name for tool in get_tools()}
+        self.assertIn("request_quiz_form", names)
+        self.assertNotIn("generate_quiz", names)
+
 
 class UserPerformanceToolTests(SimpleTestCase):
     async def test_requires_authenticated_user(self):
