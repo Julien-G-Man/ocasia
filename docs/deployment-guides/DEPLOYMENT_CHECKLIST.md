@@ -4,8 +4,6 @@ Use this before every production deploy.
 
 ## Environment
 
-- Django and legacy FastAPI have matching `FASTAPI_SECRET`.
-- Django `FASTAPI_BASE_URL` points to the live legacy FastAPI service.
 - Frontend `VITE_DJANGO_API_URL` is a valid absolute URL.
 - All URLs include `http://` or `https://`.
 - **Google OAuth (if enabled):**
@@ -24,14 +22,10 @@ Use this before every production deploy.
 
 - Django `CORS_ALLOWED_ORIGINS` includes production frontend URL(s).
 - Django `CSRF_TRUSTED_ORIGINS` includes same trusted web origins.
-- Legacy FastAPI `FASTAPI_ALLOWED_ORIGINS` includes:
-  - frontend origin(s)
-  - Django origin(s) (`localhost:8000` and deployed Django host)
 
 ## Health and Wake
 
 - `GET /health/` works on Django service.
-- `GET /health` works on the legacy FastAPI service.
 - Frontend warmup runs at load and every 10 minutes.
 
 ## Payments (Paystack)
@@ -49,7 +43,7 @@ Use this before every production deploy.
 - **Google OAuth login/signup works** (if enabled, test "Continue with Google" button).
 - Quiz generation works.
 - Flashcard extraction + generation + save + study review works.
-- Chat message and file chat work.
+- AI Tutor message and file upload (PDF and DOCX) work.
 - Dashboard stats and home contact/newsletter endpoints work.
 - **Clash smoke test:**
   1. User A creates a room (topic + settings) — room code returned.
@@ -68,4 +62,4 @@ Use this before every production deploy.
 ## Error Handling
 
 - 5xx responses do not break frontend state.
-- Flashcards show fallback cards when provider is down.
+- Flashcard, quiz and Clash generation show a clear error when AI providers are down.

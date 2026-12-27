@@ -1,57 +1,38 @@
-﻿# Render Deployment Guide (Django + legacy FastAPI)
+﻿# Render Deployment Guide
 
-Django is the primary service. The legacy FastAPI `ai_service` is still deployed for
-flashcard generation/explanation and Clash quiz generation.
-
-## Service Layout
-
-- Service 1: Django API + tutor agent (`backend`)
-- Service 2: FastAPI worker (`ai_service`) — legacy, flashcards and Clash only
-- Frontend runs separately (Vercel)
+One Django service runs the API, the AI features and the WebSocket server. The
+frontend is deployed separately (Vercel).
 
 ## Django Service
+
+`render.yaml` defines the service.
 
 ### Start command
 
 ```bash
-python run_django.py --port 10000 --no-reload --workers 4
+uvicorn config.asgi:application --host 0.0.0.0 --port $PORT
 ```
 
-(Or Render-managed equivalent using `uvicorn lamla.asgi:application ...`.)
+Migrations run before each deploy (`python manage.py migrate --noinput`).
 
 ### Required environment
 
 - `SECRET_KEY`
 - `DEBUG=False`
 - `DATABASE_URL`
-- `FASTAPI_BASE_URL=<fastapi-render-url>`
-- `FASTAPI_SECRET=<shared-secret>`
+- `ALLOWED_HOSTS=<backend-hostnames>`
 - `CORS_ALLOWED_ORIGINS=<frontend-origins>`
 - `CSRF_TRUSTED_ORIGINS=<frontend-origins>`
+- `OPENAI_API_KEY` (AI tutor and document search)
+- keys for the other AI providers you use (see `docs/architecture-design/AI_PROVIDERS.md`)
 
-## Legacy FastAPI Service
+## Retired FastAPI Service
 
-### Start command
-
-```bash
-python run.py
-```
-
-### Required environment
-
-- `FASTAPI_SECRET=<same-as-django>`
-- `FASTAPI_ALLOWED_ORIGINS=<frontend + django origins>`
-- provider keys (`AZURE_*`, others as used)
-
-## CORS and Internal Access Rules
-
-- Keep `GET /health` public for wake/probe checks.
-- All other FastAPI routes require `X-Internal-Secret`.
-- Include both Django and frontend origins in `FASTAPI_ALLOWED_ORIGINS` to prevent cross-origin blocks when needed.
+The former `lamla-fastapi` service is no longer part of `render.yaml`. Removing it
+from the file does not stop it: suspend it in the Render dashboard, and remove the
+`FASTAPI_BASE_URL` and `FASTAPI_SECRET` variables from the Django service.
 
 ## Verify After Deploy
 
 - Django `GET /health/` returns 200
-- FastAPI `GET /health` returns 200
-- Django can call legacy FastAPI internal endpoints (flashcards, Clash quiz generation)
-- Frontend login + quiz + flashcards + chat work end-to-end
+- Frontend login, quiz, flashcards, Clash and AI Tutor work end-to-end

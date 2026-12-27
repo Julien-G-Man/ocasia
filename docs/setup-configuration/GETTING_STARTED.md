@@ -23,8 +23,7 @@ POSTGRES_DB_USER=postgres
 POSTGRES_DB_PASSWORD=postgres
 POSTGRES_HOST=localhost
 POSTGRES_PORT=5432
-FASTAPI_BASE_URL=http://localhost:8001
-FASTAPI_SECRET=change-me-shared-secret
+OPENAI_API_KEY=sk-...
 CORS_ALLOWED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
 CSRF_TRUSTED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
 
@@ -46,29 +45,15 @@ python manage.py migrate
 Start Django (ASGI):
 
 ```bash
-python run_django.py --port 8000 --reload
+python run.py --port 8000 --reload
 ```
 
-## 2) Legacy FastAPI install/run (flashcards and Clash quiz generation only)
-
-```bash
-cd ai_service
-python run.py
-```
-
-Set shared env values for the legacy FastAPI process (or `ai_service/.env`):
-
-```bash
-FASTAPI_SECRET=change-me-shared-secret
-FASTAPI_ALLOWED_ORIGINS=http://localhost:3000,http://localhost:8000,http://127.0.0.1:8000,https://ocasia.live,https://ocasia.vercel.app,https://lamla-api.onrender.com
-```
-
-## 3) Frontend install/run
+## 2) Frontend install/run
 
 ```bash
 cd frontend
 npm install
-npm start
+npm run dev
 ```
 
 Frontend env (example `.env` in `frontend/`):
@@ -80,9 +65,8 @@ VITE_DJANGO_API_URL=http://localhost:8000/api
 # VITE_GOOGLE_CLIENT_ID=your-client-id.apps.googleusercontent.com
 ```
 
-## 4) Smoke test
+## 3) Smoke test
 
 - `GET http://localhost:8000/health/`
 - `GET http://localhost:8000/warmup/`
-- `GET http://localhost:8001/health` (legacy FastAPI, only if flashcards or Clash are exercised)
 - login/signup from frontend

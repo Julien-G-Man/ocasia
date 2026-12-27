@@ -3,7 +3,6 @@
 ## Non-Negotiables
 
 - Never commit secrets (`.env`, API keys, credentials).
-- Keep the legacy `FASTAPI_SECRET` synchronized and private.
 - Keep CORS and CSRF allowlists explicit in production.
 
 ## Security Fixes Applied - 2026-06-22
@@ -24,7 +23,7 @@ Eight vulnerabilities fixed. All are now resolved in the codebase.
 
 ### 4. Missing auth on tutor messages
 
-Tutor chat/stream/upload views allow anonymous callers by design, but `TutorConversationStore.get_or_create_session` enforces session ownership — another user's session returns 404. The legacy `apps/chatbot/async_views.py` had the same gap and is being retired.
+Tutor chat/stream/upload views allow anonymous callers by design, but `TutorConversationStore.get_or_create_session` enforces session ownership — another user's session returns 404. The legacy `apps/chatbot` views had the same gap and are no longer routed.
 
 ### 5. VerifyEmailView lacked explicit AllowAny
 
@@ -117,15 +116,9 @@ This section records vulnerabilities and security gaps found by static review of
 - Verify first bytes before upload or immediately after upload.
 - Store detected content type separately from client-supplied metadata.
 
-### Low: Internal FastAPI Secret Comparison Is Plain String Equality (legacy)
+### Low: Internal FastAPI Secret Comparison — Resolved
 
-**Evidence:** `ai_service/core/middleware.py` compares `internal_secret != settings.FASTAPI_SECRET`.
-
-**Risk:** If FastAPI is accidentally exposed publicly, a timing side channel may leak tiny information about the shared internal secret. The bigger control remains network isolation plus a strong secret.
-
-**Recommended fix:**
-- Use `hmac.compare_digest()` for `X-Internal-Secret`.
-- Keep FastAPI private where possible and verify production ingress rules.
+The FastAPI service is retired: it is not deployed and Django holds no shared secret for it.
 
 ### Documentation Drift — Resolved
 
@@ -142,12 +135,6 @@ Django:
 
 - `CORS_ALLOWED_ORIGINS` for frontend origins.
 - `CSRF_TRUSTED_ORIGINS` aligned with same trusted origins.
-
-Legacy FastAPI:
-
-- `FASTAPI_ALLOWED_ORIGINS` for browser-origin validation.
-- `/health` remains public.
-- Other endpoints require `X-Internal-Secret`.
 
 ## Auth
 
