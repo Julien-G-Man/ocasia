@@ -30,7 +30,7 @@ class AIClient:
           Agent orchestration step. Sends a messages list + tool definitions to
           the AI. Returns either a final text response or a list of tool calls.
           Primary: Claude (Anthropic native tool use).
-          Fallback: OpenAI-compatible providers (NVIDIA, Azure).
+          Fallback: OpenAI-compatible providers (NVIDIA).
           Last resort: text-mode (embed schemas in prompt, parse JSON).
 
     Provider priority (default): nvidia_deepseek → nvidia_openai → claude
@@ -91,12 +91,6 @@ class AIClient:
             if self.openai_key else None
         )
 
-        # --- Azure OpenAI ---
-        self.azure_key = settings.AZURE_OPENAI_API_KEY
-        self.azure_endpoint = settings.AZURE_OPENAI_ENDPOINT
-        self.azure_deployment = settings.AZURE_OPENAI_DEPLOYMENT
-        self.azure_api_version = settings.AZURE_OPENAI_API_VERSION
-
         # --- DeepSeek ---
         self.deepseek_key = settings.DEEPSEEK_API_KEY
         self.deepseek_url = settings.DEEPSEEK_API_URL
@@ -136,13 +130,6 @@ class AIClient:
                 elif provider == "openai" and self.openai_key:
                     raw = await self._call_openai(client, prompt, max_tokens, timeout)
 
-                elif provider == "azure" and self.azure_key and (self.azure_endpoint or self.azure_deployment):
-                    raw = await self._call_azure_openai(client, prompt, max_tokens, timeout)
-                    if isinstance(raw, str) and "[Safety Block]" in raw:
-                        logger.warning("Azure flagged content as unsafe. Trying next provider.")
-                        errors.append((provider, "Content flagged by safety filter"))
-                        continue
-
                 elif provider == "deepseek" and self.deepseek_key:
                     raw = await self._call_deepseek(client, prompt, max_tokens, timeout)
 
@@ -174,8 +161,8 @@ class AIClient:
                 # Try full JSON parse first
                 try:
                     parsed = json.loads(text)
-                    # Extract content from OpenAI-style choices wrapper (Azure, NVIDIA OpenAI, DeepSeek)
-                    if provider in ("azure", "nvidia_openai", "deepseek", "nvidia_deepseek", "openai") and isinstance(parsed, dict):
+                    # Extract content from OpenAI-style choices wrapper (OpenAI, NVIDIA, DeepSeek)
+                    if provider in ("nvidia_openai", "deepseek", "nvidia_deepseek", "openai") and isinstance(parsed, dict):
                         if "choices" in parsed:
                             content = _coerce_text(parsed["choices"][0].get("message", {}).get("content"))
                             if content:
@@ -255,7 +242,7 @@ class AIClient:
 
         Provider cascade:
           1. Claude  — native Anthropic tool use (most reliable)
-          2. NVIDIA OpenAI / Azure — OpenAI-format tool use
+          2. OpenAI, then NVIDIA — OpenAI-format tool use
           3. Text-mode fallback — embed schemas in system prompt, parse JSON
         """
         # 1. Try Claude native tool use
@@ -280,19 +267,9 @@ class AIClient:
                     messages, tools, max_tokens, system, timeout,
                 )
             except Exception as exc:
-                logger.warning("[agent:ai_client] NVIDIA OpenAI tool use failed: %s — trying Azure", exc)
+                logger.warning("[agent:ai_client] NVIDIA OpenAI tool use failed: %s — text-mode fallback", exc)
 
-        # 4. Try Azure OpenAI tool use
-        if self.azure_key and self.azure_endpoint:
-            try:
-                return await self._openai_compat_with_tools(
-                    self._azure_chat_url(), None, self.azure_key,
-                    messages, tools, max_tokens, system, timeout, is_azure=True,
-                )
-            except Exception as exc:
-                logger.warning("[agent:ai_client] Azure tool use failed: %s — text-mode fallback", exc)
-
-        # 5. Last resort: text-mode fallback
+        # 4. Last resort: text-mode fallback
         logger.info("[agent:ai_client] using text-mode tool fallback")
         return await self._text_mode_tool_fallback(messages, tools, max_tokens, system, timeout)
 
@@ -459,20 +436,12 @@ class AIClient:
             "raw_content": raw_content,
         }
 
-    def _azure_chat_url(self) -> str:
-        base = self.azure_endpoint.rstrip("/")
-        if "/openai/deployments/" in base.lower():
-            return f"{base}/chat/completions?api-version={self.azure_api_version}"
-        return (f"{base}/openai/deployments/{self.azure_deployment}"
-                f"/chat/completions?api-version={self.azure_api_version}")
-
     async def _openai_compat_with_tools(
         self, url: str, model: str | None, api_key: str,
         messages: list[dict], tools: list[dict],
         max_tokens: int, system: str, timeout: int,
-        is_azure: bool = False,
     ) -> dict:
-        """OpenAI-compatible tool use (NVIDIA, Azure)."""
+        """OpenAI-compatible tool use (NVIDIA)."""
         import json as _json
 
         openai_tools = [
@@ -493,8 +462,7 @@ class AIClient:
         if model:
             payload["model"] = model
 
-        headers = ({"Content-Type": "application/json", "api-key": api_key} if is_azure
-                   else {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"})
+        headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
 
         async with httpx.AsyncClient(timeout=timeout) as client:
             resp = await client.post(url, headers=headers, json=payload)
@@ -817,55 +785,6 @@ class AIClient:
         resp = await client.post(self.deepseek_url, headers=headers, json=payload, timeout=timeout)
         resp.raise_for_status()
         return resp.text
-
-    async def _call_azure_openai(self, client: httpx.AsyncClient, prompt: str, max_tokens: int, timeout: int = DEFAULT_TIMEOUT) -> str:
-        if not self.azure_endpoint or not self.azure_key:
-            raise APIIntegrationError("Azure OpenAI not configured")
-
-        base_url = self.azure_endpoint.rstrip('/')
-        if '/openai/deployments/' in base_url.lower():
-            url = f"{base_url}/chat/completions?api-version={self.azure_api_version}"
-        else:
-            if not self.azure_deployment:
-                raise APIIntegrationError("Azure OpenAI deployment name is required")
-            url = f"{base_url}/openai/deployments/{self.azure_deployment}/chat/completions?api-version={self.azure_api_version}"
-
-        headers = {"Content-Type": "application/json", "api-key": self.azure_key}
-        payload = {
-            "messages": [
-                {"role": "system", "content": self._system_msg(prompt)},
-                {"role": "user", "content": prompt},
-            ],
-            "max_tokens": max_tokens,
-            "temperature": 0.7,
-        }
-
-        resp = await client.post(url, headers=headers, json=payload, timeout=timeout)
-
-        if resp.status_code == 400:
-            try:
-                inner = resp.json().get("error", {}).get("innererror", {})
-                if inner.get("code") == "ResponsibleAIPolicyViolation":
-                    logger.warning("Azure content filter triggered.")
-                    return "[Safety Block] Azure content filter"
-            except Exception:
-                pass
-
-        if resp.status_code != 200:
-            logger.error("Azure API Error: %s - %s", resp.status_code, resp.text)
-            resp.raise_for_status()
-
-        try:
-            data = resp.json()
-        except json.JSONDecodeError as e:
-            raise APIIntegrationError(f"Azure returned invalid JSON: {e}")
-
-        content = _coerce_text(data.get("choices", [{}])[0].get("message", {}).get("content"))
-        if not content:
-            raise APIIntegrationError(f"Azure returned empty content. Full response: {data}")
-
-        logger.debug("Azure response snippet: %s...", content[:120])
-        return content
 
     async def _call_gemini(self, client: httpx.AsyncClient, prompt: str, max_tokens: int, timeout: int = DEFAULT_TIMEOUT) -> str:
         if not self.gemini_key or not self.gemini_url:

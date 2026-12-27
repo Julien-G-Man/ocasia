@@ -25,7 +25,6 @@ Provider order is set at startup via `AI_PROVIDER_ORDER` env var or the default
 | `claude`          | `CLAUDE_API_KEY`, `CLAUDE_MODEL`                                        | Anthropic SDK; see section below   |
 | `nvidia_deepseek` | `NVIDIA_DEEPSEEK_API_KEY`, `NVIDIA_DEEPSEEK_MODEL`, `NVIDIA_DEEPSEEK_THINKING` | OpenAI-compatible endpoint         |
 | `nvidia_openai`   | `NVIDIA_OPENAI_API_KEY`, `NVIDIA_OPENAI_MODEL`                          | OpenAI-compatible endpoint         |
-| `azure`           | `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_DEPLOYMENT`, `AZURE_OPENAI_API_VERSION` | Has content-filter fallback        |
 | `deepseek`        | `DEEPSEEK_API_KEY`, `DEEPSEEK_API_URL`                                  |                                    |
 | `gemini`          | `GEMINI_API_KEY`, `GEMINI_API_URL`                                      |                                    |
 | `huggingface`     | `HUGGING_FACE_API_TOKEN`, `HUGGING_FACE_MODEL`                          |                                    |

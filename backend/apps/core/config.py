@@ -19,10 +19,6 @@ _DEFAULTS = {
     "NVIDIA_DEEPSEEK_API_URL": "https://integrate.api.nvidia.com/v1/chat/completions",
     "NVIDIA_DEEPSEEK_MODEL": "deepseek-ai/deepseek-v3.2",
     "NVIDIA_DEEPSEEK_THINKING": True,
-    "AZURE_OPENAI_API_KEY": "",
-    "AZURE_OPENAI_ENDPOINT": "",
-    "AZURE_OPENAI_DEPLOYMENT": "gpt-4o-mini-deployment",
-    "AZURE_OPENAI_API_VERSION": "2025-01-01-preview",
     "DEEPSEEK_API_KEY": "",
     "DEEPSEEK_API_URL": "https://api.deepseek.com/v1/chat/completions",
     "GEMINI_API_KEY": "",
@@ -64,7 +60,7 @@ class AISettings:
                 getattr(django_settings, "AI_PROVIDER_ORDER", None)
                 or os.getenv("AI_PROVIDER_ORDER")
                 or os.getenv("AI_PROVIDER_PRIORITY")
-                or "nvidia_openai,nvidia_deepseek,claude,azure,deepseek,gemini,huggingface"
+                or "nvidia_openai,nvidia_deepseek,claude,deepseek,gemini,huggingface"
             )
             return [item.strip() for item in value.split(",") if item.strip()]
 
