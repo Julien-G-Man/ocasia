@@ -260,7 +260,7 @@ FRONTEND_URL = os.getenv("FRONTEND_URL", _frontend_url_default)
 CHATBOT_MAX_TOKENS = int(os.getenv("CHATBOT_MAX_TOKENS", "1200"))
 
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
-TUTOR_MODEL = os.getenv("TUTOR_MODEL", "gpt-4o-mini")
+TUTOR_MODEL = os.getenv("TUTOR_MODEL", "gpt-5.6-luna")
 TUTOR_TEMPERATURE = float(os.getenv("TUTOR_TEMPERATURE", "0.3"))
 
 DEEPSEEK_API_URL = os.getenv("DEEPSEEK_API_URL")

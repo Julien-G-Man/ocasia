@@ -10,7 +10,9 @@ from django.conf import settings as django_settings
 _DEFAULTS = {
     "provider_list": "openai,claude,gemini,deepseek,huggingface",
     "OPENAI_API_KEY": "",
-    "OPENAI_MODEL": "gpt-4o-mini",
+    "OPENAI_MODEL": "gpt-5.6-luna",
+    # Chat Completions only takes function tools and temperature with reasoning off
+    "OPENAI_REASONING_EFFORT": "none",
     "CLAUDE_API_KEY": "",
     "CLAUDE_MODEL": "claude-sonnet-5-6",
     "CLAUDE_API_URL": "https://api.anthropic.com",
