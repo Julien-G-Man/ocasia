@@ -89,6 +89,17 @@ class ClaudeProviderTests(SimpleTestCase):
         self.assertEqual(create.await_args.kwargs["output_config"], {"effort": "low"})
 
 
+class GenerateTextTests(SimpleTestCase):
+    async def test_a_json_array_reply_stays_json(self):
+        with override_settings(OPENAI_API_KEY="test-key"):
+            ai = AIClient(provider_priority=["openai"])
+        ai._call_openai = AsyncMock(return_value='```json\n[{"question": "Q?", "answer": "A."}]\n```')
+
+        text = await ai.generate_text("Make a flashcard")
+
+        self.assertEqual(json.loads(text), [{"question": "Q?", "answer": "A."}])
+
+
 class ProviderSettingsTests(SimpleTestCase):
     def test_an_empty_model_setting_means_the_default(self):
         with override_settings(CLAUDE_MODEL=""):

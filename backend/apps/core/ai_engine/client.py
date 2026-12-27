@@ -231,7 +231,7 @@ class AIClient:
 
         if isinstance(result, str):
             return result.strip()
-        if isinstance(result, dict):
+        if isinstance(result, (dict, list)):
             return json.dumps(result, ensure_ascii=False)
         return str(result).strip()
 
