@@ -291,6 +291,8 @@ const Chatbot = ({ user: userProp }) => {
     const showScrollToBottomRef   = useRef(false);
     const visibilityRafRef        = useRef(null);
     const didPersonalizeRef       = useRef(false);
+    const streamingRef            = useRef(false);
+    const userScrolledRef         = useRef(false);
 
     // ── Scroll helpers ─────────────────────────────────────────────
     const scrollToBottom = () => {
@@ -354,6 +356,7 @@ const Chatbot = ({ user: userProp }) => {
     }, []);
 
     const loadSessionMessages = async (sessionId) => {
+        userScrolledRef.current = false;
         try {
             setHistory([{ id: messageIdCounter++, text: 'Loading past messages…', type: 'ai', sender: 'AI Tutor' }]);
             const res = await djangoApi.get(`/tutor/sessions/${sessionId}/`);
@@ -367,6 +370,7 @@ const Chatbot = ({ user: userProp }) => {
     };
 
     const handleNewChat = () => {
+        userScrolledRef.current = false;
         setCurrentSessionId(freshSessionId());
         setHistory([getWelcomeMessage(user)]);
         setMessageInput('');
@@ -507,6 +511,7 @@ const Chatbot = ({ user: userProp }) => {
         if ((!isTextPresent && !fileToSend) || isProcessing) return;
         if (!isTextPresent && fileToSend) text = 'Analyze the uploaded document and summarize its key concepts.';
 
+        userScrolledRef.current = false;
         addMessage(text, 'user', null, fileToSend ? { attachment: { name: fileToSend.name, size: fileToSend.size } } : {});
         setMessageInput('');
         clearAttachment();
@@ -565,12 +570,19 @@ const Chatbot = ({ user: userProp }) => {
                     throw new Error(errData.error || `Request failed (${sseRes.status})`);
                 }
 
-                let fullText = '';      // accumulated token content — shown all at once on 'done'
+                let fullText = '';      // accumulated token content
+                let frame = null;
                 let chatAction = null;
                 let chatPrefill = null;
                 const update = (changes) => setHistory(prev => prev.map(m =>
                     m.id === placeholderId ? { ...m, ...changes(m) } : m
                 ));
+                // Tokens arrive faster than the screen redraws, so draw once per frame.
+                const showText = () => {
+                    frame = null;
+                    update(() => ({ text: fullText, isThinking: false }));
+                };
+                streamingRef.current = true;
 
                 try {
                     await readEvents(sseRes, (event) => {
@@ -588,31 +600,37 @@ const Chatbot = ({ user: userProp }) => {
                                 steps: (m.steps || []).map(step => step.tool === event.tool ? { ...step, done: true } : step),
                             }));
                         } else if (type === 'token') {
-                            // Buffer silently — will display all at once on 'done'
                             fullText += event.content || '';
+                            if (frame === null) frame = window.requestAnimationFrame(showText);
                         } else if (type === 'done') {
                             const sd = event.side_data || {};
                             chatAction = sd.action || null;
                             chatPrefill = sd.prefill || null;
-                            // Display the full response in one shot
+                            window.cancelAnimationFrame(frame);
                             update(() => ({ text: fullText.trim() || '[No response received]', isThinking: false }));
                             setIsProcessing(false);
                             fetchChatHistory();
                         } else if (type === 'error') {
                             const msg = event.message || 'An unknown error occurred.';
+                            window.cancelAnimationFrame(frame);
                             update(m => ({ text: `[Error: ${msg}]`, isThinking: false, steps: finishSteps(m.steps) }));
                             setIsProcessing(false);
                         }
                     });
                 } finally {
-                    // If stream ended without a 'done' or 'error', clear thinking state
+                    // If stream ended without a 'done' or 'error', keep what arrived
+                    if (frame !== null) {
+                        window.cancelAnimationFrame(frame);
+                        showText();
+                    }
                     update(m => (m.isThinking
                         ? { text: fullText.trim() || '[No response received]', isThinking: false, steps: finishSteps(m.steps) }
                         : {}));
+                    streamingRef.current = false;
                     setIsProcessing(false);
                 }
 
-                scrollToBottom();
+                if (!userScrolledRef.current) scrollToBottom();
 
                 if (chatAction === 'show_quiz_form') {
                     addMessage('', 'quiz_form', 'AI Tutor', { prefillTopic: chatPrefill?.topic || '' });
@@ -641,7 +659,16 @@ const Chatbot = ({ user: userProp }) => {
         }
     }, [messageInput]);
 
-    useEffect(() => { scrollToBottom(); }, [history]);
+    useEffect(() => { if (!userScrolledRef.current) scrollToBottom(); }, [history]);
+    useEffect(() => {
+        const stopFollowing = () => { if (streamingRef.current) userScrolledRef.current = true; };
+        window.addEventListener('wheel', stopFollowing, { passive: true });
+        window.addEventListener('touchmove', stopFollowing, { passive: true });
+        return () => {
+            window.removeEventListener('wheel', stopFollowing);
+            window.removeEventListener('touchmove', stopFollowing);
+        };
+    }, []);
     useEffect(() => { scheduleScrollVisibility(); }, [history, scheduleScrollVisibility]);
 
     useEffect(() => {
