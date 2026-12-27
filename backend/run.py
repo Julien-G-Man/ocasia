@@ -3,7 +3,7 @@
 Django ASGI Server Runner
 
 This script runs Django using Uvicorn ASGI server for async support.
-Usage: python run_django.py [--port 8000] [--reload]
+Usage: uv run run.py [--port 8000] [--no-reload]
 
 Default: runs on http://localhost:8000 with reload enabled
 """
@@ -53,6 +53,7 @@ def main():
     )
 
     args = parser.parse_args()
+    os.chdir(Path(__file__).parent)
     
     # If --no-reload is specified, disable reload
     reload = args.reload and not args.no_reload
@@ -62,7 +63,7 @@ def main():
         import uvicorn
     except ImportError:
         print("Error: uvicorn is not installed.")
-        print("Install it with: pip install uvicorn[standard]")
+        print("Install it with: uv sync")
         sys.exit(1)
     
     print("\n" + "="*60)
@@ -79,6 +80,8 @@ def main():
         host=args.host,
         port=args.port,
         reload=reload,
+        # Watch the source only; watching the whole folder includes .venv.
+        reload_dirs=['apps', 'config'] if reload else None,
         workers=args.workers if not reload else 1,  # Single worker in reload mode
         loop='auto',
         log_level='info',

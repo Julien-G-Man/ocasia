@@ -1,9 +1,9 @@
 """Run Django tests for selected apps.
 
 Examples:
-    python tests/run.py --list
-    python tests/run.py tutor chatbot
-    python tests/run.py --all
+    uv run tests/run.py --list
+    uv run tests/run.py tutor quiz
+    uv run tests/run.py --all
 """
 
 import argparse
