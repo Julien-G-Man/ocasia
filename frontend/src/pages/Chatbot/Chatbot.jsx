@@ -4,6 +4,7 @@ import Sidebar from './Sidebar';
 import Navbar from '../../components/Navbar';
 import AppShell from '../../components/AppShell/AppShell';
 import './Chatbot.css';
+import { readEvents } from './streamEvents';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
     faSpinner,
@@ -16,7 +17,7 @@ import {
     faArrowDown,
     faPlay,
 } from '@fortawesome/free-solid-svg-icons';
-import djangoApi, { AI_REQUEST } from '../../services/api';
+import djangoApi from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import RichTextRenderer, { normalizeRichTextContent } from '../../utils/richTextRenderer';
 
@@ -83,6 +84,20 @@ const StartQuizCard = ({ quizData, onStart }) => (
     </div>
 );
 
+// What the tutor is doing, or did, while preparing a reply.
+const AgentSteps = ({ steps }) => (
+    <ul className="agent-steps" aria-live="polite">
+        {steps.map((step, index) => (
+            <li key={index} className={`agent-step${step.done ? ' done' : ''}`}>
+                <FontAwesomeIcon icon={step.done ? faCheck : faSpinner} spin={!step.done} />
+                <span>{step.label}</span>
+            </li>
+        ))}
+    </ul>
+);
+
+const finishSteps = (steps = []) => steps.map(step => ({ ...step, done: true }));
+
 const MessageBubble = ({
     message,
     copiedId,
@@ -90,6 +105,7 @@ const MessageBubble = ({
     onQuizGenerate,
     quizFormGenerating,
     onStartQuiz,
+    onOpenQuiz,
 }) => {
     const isAI = message.type === 'ai';
 
@@ -157,14 +173,12 @@ const MessageBubble = ({
                         <span className="attachment-chip-size">{formatFileSize(message.attachment.size)}</span>
                     </div>
                 )}
+                {message.steps?.length > 0 && <AgentSteps steps={message.steps} />}
                 {message.isThinking ? (
-                    <div className="ai-thinking-wrap" aria-label={message.thinkingLabel || 'AI is typing'}>
+                    <div className="ai-thinking-wrap" aria-label="AI is typing">
                         <div className="ai-thinking-dots" aria-hidden="true">
                             <span /><span /><span />
                         </div>
-                        {message.thinkingLabel && (
-                            <span className="ai-thinking-label">{message.thinkingLabel}</span>
-                        )}
                     </div>
                 ) : (
                     <RichTextRenderer
@@ -172,6 +186,12 @@ const MessageBubble = ({
                         className="message-content"
                         normalizeMath={message.type === 'ai'}
                     />
+                )}
+                {message.quizStatus === 'ready' && (
+                    <button type="button" className="start-quiz-btn" onClick={() => onOpenQuiz(message.quizId)}>
+                        <FontAwesomeIcon icon={faPlay} style={{ marginRight: 6 }} />
+                        Start quiz
+                    </button>
                 )}
             </div>
         </div>
@@ -211,10 +231,17 @@ const QUIZ_MSG_PREFIX = '__QUIZ__:';
 
 // Tool name → human-readable label shown in the thinking bubble during tool execution
 const TOOL_LABELS = {
-    kb_search:         'Searching knowledge base…',
-    search_web:        'Searching the web…',
-    request_quiz_form: 'Preparing quiz…',
-    search_document:   'Searching your document…',
+    kb_search:                  'Searching the knowledge base',
+    search_web:                 'Searching the web',
+    request_quiz_form:          'Preparing the quiz form',
+    search_document:            'Searching study material',
+    extract_youtube_transcript: 'Reading the video',
+    summarize_text:             'Summarising',
+    generate_flashcards:        'Making flashcards',
+    evaluate_answer:            'Checking your answer',
+    explain_concept:            'Working out an explanation',
+    get_user_performance:       'Looking at your results',
+    list_library_materials:     'Browsing the library',
 };
 
 const toUiMessage = (msg) => {
@@ -229,6 +256,8 @@ const toUiMessage = (msg) => {
         text: msg.content || '',
         type: msg.sender === 'user' ? 'user' : 'ai',
         sender: msg.sender === 'ai' ? 'AI Tutor' : null,
+        quizId: msg.quiz_id || null,
+        quizStatus: msg.quiz_status || null,
     };
 };
 
@@ -394,37 +423,80 @@ const Chatbot = ({ user: userProp }) => {
     const handleQuizFormGenerate = async (topic, numQ, timeLimit) => {
         if (!topic.trim() || quizFormGenerating) return;
         setQuizFormGenerating(true);
-        try {
-            const res = await djangoApi.post('/tutor/quiz/from-agent/', {
-                topic,
-                num_questions: numQ,
-                time_limit: timeLimit,
-                session_id: currentSessionId,
-            }, AI_REQUEST);
-            const quizData = res.data?.quiz_data;
-            if (!quizData) throw new Error('No quiz data returned');
 
-            // Replace quiz_form card with start_quiz card
+        const cardId = messageIdCounter++;
+        let cardShown = false;
+        const update = (changes) => setHistory(prev => prev.map(m =>
+            m.id === cardId ? { ...m, ...changes(m) } : m
+        ));
+
+        try {
+            const token = localStorage.getItem('auth_token');
+            const baseUrl = (djangoApi.defaults.baseURL || '').replace(/\/+$/, '');
+            const res = await fetch(`${baseUrl}/tutor/quiz/from-agent/`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    ...(token ? { Authorization: `Token ${token}` } : {}),
+                },
+                credentials: 'include',
+                body: JSON.stringify({
+                    topic,
+                    num_questions: numQ,
+                    time_limit: timeLimit,
+                    session_id: currentSessionId,
+                }),
+            });
+            if (!res.ok) {
+                const errData = await res.json().catch(() => ({}));
+                throw new Error(errData.detail || errData.error || `Request failed (${res.status})`);
+            }
+
+            // Replace the form with the reply that reports progress
+            const card = { id: cardId, type: 'ai', sender: 'AI Tutor', text: '', isThinking: true, live: true, steps: [] };
             setHistory(prev => {
                 const idx = prev.findLastIndex(m => m.type === 'quiz_form');
-                if (idx === -1) {
-                    return [...prev, { id: messageIdCounter++, type: 'start_quiz', quizData, text: '', sender: 'AI Tutor' }];
-                }
+                if (idx === -1) return [...prev, card];
                 const next = [...prev];
-                next[idx] = { ...next[idx], type: 'start_quiz', quizData };
+                next[idx] = card;
                 return next;
+            });
+            cardShown = true;
+
+            await readEvents(res, (event) => {
+                if (event.type === 'quiz') {
+                    update(() => ({
+                        quizId: event.quiz_id,
+                        quizStatus: 'generating',
+                        isThinking: false,
+                        text: `I'm generating your quiz on **${topic}**. You can keep chatting while I work.`,
+                    }));
+                } else if (event.type === 'step') {
+                    update(m => ({ steps: [...finishSteps(m.steps), { label: event.label, done: false }] }));
+                } else if (event.type === 'done') {
+                    update(m => ({ text: event.message, quizStatus: event.status, steps: finishSteps(m.steps) }));
+                    fetchChatHistory();
+                } else if (event.type === 'error') {
+                    update(m => ({ text: event.message, quizStatus: 'failed', steps: finishSteps(m.steps) }));
+                }
             });
         } catch (err) {
             console.error('Quiz generation failed:', err);
-            const msg = err.response?.data?.error || 'Could not generate quiz. Please try again.';
-            alert(msg);
+            // Until the reply replaces it, the form is still there to retry with. After that the
+            // server carries on by itself, and the status check below picks up the result.
+            if (!cardShown) alert(err.message || 'Could not generate quiz. Please try again.');
         } finally {
+            update(() => ({ live: false, isThinking: false }));
             setQuizFormGenerating(false);
         }
     };
 
     const handleStartQuiz = (quizData) => {
         navigate('/quiz/play', { state: { quizData } });
+    };
+
+    const handleOpenQuiz = (quizId) => {
+        navigate(`/quiz/play/${quizId}`);
     };
 
     const handleSendMessage = useCallback(async (e) => {
@@ -493,75 +565,50 @@ const Chatbot = ({ user: userProp }) => {
                     throw new Error(errData.error || `Request failed (${sseRes.status})`);
                 }
 
-                const reader = sseRes.body.getReader();
-                const decoder = new TextDecoder();
-                let sseBuffer = '';
                 let fullText = '';      // accumulated token content — shown all at once on 'done'
                 let chatAction = null;
                 let chatPrefill = null;
+                const update = (changes) => setHistory(prev => prev.map(m =>
+                    m.id === placeholderId ? { ...m, ...changes(m) } : m
+                ));
 
                 try {
-                    // eslint-disable-next-line no-constant-condition
-                    while (true) {
-                        const { done, value } = await reader.read();
-                        if (done) break;
+                    await readEvents(sseRes, (event) => {
+                        const { type } = event;
 
-                        sseBuffer += decoder.decode(value, { stream: true });
-                        const lines = sseBuffer.split('\n');
-                        sseBuffer = lines.pop(); // keep last incomplete line
-
-                        for (const line of lines) {
-                            if (!line.startsWith('data: ')) continue;
-                            let event;
-                            try { event = JSON.parse(line.slice(6)); } catch { continue; }
-
-                            const { type } = event;
-
-                            if (type === 'session') {
-                                if (event.session_id && event.session_id !== currentSessionId) {
-                                    setCurrentSessionId(event.session_id);
-                                }
-                            } else if (type === 'tool_start') {
-                                // Show which tool is running; label stays until response arrives
-                                const label = TOOL_LABELS[event.tool] || 'Thinking…';
-                                setHistory(prev => prev.map(m =>
-                                    m.id === placeholderId ? { ...m, thinkingLabel: label } : m
-                                ));
-                            } else if (type === 'token') {
-                                // Buffer silently — will display all at once on 'done'
-                                fullText += event.content || '';
-                            } else if (type === 'done') {
-                                const sd = event.side_data || {};
-                                chatAction = sd.action || null;
-                                chatPrefill = sd.prefill || null;
-                                // Display the full response in one shot
-                                const finalText = fullText.trim() || '[No response received]';
-                                setHistory(prev => prev.map(m =>
-                                    m.id === placeholderId
-                                        ? { ...m, text: finalText, isThinking: false, thinkingLabel: null }
-                                        : m
-                                ));
-                                setIsProcessing(false);
-                                fetchChatHistory();
-                            } else if (type === 'error') {
-                                const msg = event.message || 'An unknown error occurred.';
-                                setHistory(prev => prev.map(m =>
-                                    m.id === placeholderId
-                                        ? { ...m, text: `[Error: ${msg}]`, isThinking: false, thinkingLabel: null }
-                                        : m
-                                ));
-                                setIsProcessing(false);
+                        if (type === 'session') {
+                            if (event.session_id && event.session_id !== currentSessionId) {
+                                setCurrentSessionId(event.session_id);
                             }
+                        } else if (type === 'tool_start') {
+                            const label = TOOL_LABELS[event.tool] || 'Thinking';
+                            update(m => ({ steps: [...(m.steps || []), { tool: event.tool, label, done: false }] }));
+                        } else if (type === 'tool_done') {
+                            update(m => ({
+                                steps: (m.steps || []).map(step => step.tool === event.tool ? { ...step, done: true } : step),
+                            }));
+                        } else if (type === 'token') {
+                            // Buffer silently — will display all at once on 'done'
+                            fullText += event.content || '';
+                        } else if (type === 'done') {
+                            const sd = event.side_data || {};
+                            chatAction = sd.action || null;
+                            chatPrefill = sd.prefill || null;
+                            // Display the full response in one shot
+                            update(() => ({ text: fullText.trim() || '[No response received]', isThinking: false }));
+                            setIsProcessing(false);
+                            fetchChatHistory();
+                        } else if (type === 'error') {
+                            const msg = event.message || 'An unknown error occurred.';
+                            update(m => ({ text: `[Error: ${msg}]`, isThinking: false, steps: finishSteps(m.steps) }));
+                            setIsProcessing(false);
                         }
-                    }
+                    });
                 } finally {
-                    reader.releaseLock();
                     // If stream ended without a 'done' or 'error', clear thinking state
-                    setHistory(prev => prev.map(m =>
-                        m.id === placeholderId && m.isThinking
-                            ? { ...m, text: fullText.trim() || '[No response received]', isThinking: false, thinkingLabel: null }
-                            : m
-                    ));
+                    update(m => (m.isThinking
+                        ? { text: fullText.trim() || '[No response received]', isThinking: false, steps: finishSteps(m.steps) }
+                        : {}));
                     setIsProcessing(false);
                 }
 
@@ -616,6 +663,22 @@ const Chatbot = ({ user: userProp }) => {
     useEffect(() => { fetchChatHistory(); }, [fetchChatHistory]);
 
     useEffect(() => {
+        if (!history.some(m => m.quizStatus === 'generating' && !m.live)) return undefined;
+        const timer = setTimeout(async () => {
+            try {
+                const res = await djangoApi.get(`/tutor/sessions/${currentSessionId}/`);
+                const latest = new Map((res.data?.messages || []).filter(m => m.quiz_id).map(m => [m.quiz_id, m]));
+                setHistory(prev => prev.map(m => latest.has(m.quizId)
+                    ? { ...m, text: latest.get(m.quizId).content, quizStatus: latest.get(m.quizId).quiz_status }
+                    : m));
+            } catch (err) {
+                console.error('Failed to check the quiz status:', err);
+            }
+        }, 4000);
+        return () => clearTimeout(timer);
+    }, [history, currentSessionId]);
+
+    useEffect(() => {
         if (!user || didPersonalizeRef.current) return;
         didPersonalizeRef.current = true;
         setHistory(prev => {
@@ -648,14 +711,6 @@ const Chatbot = ({ user: userProp }) => {
     // ── Render ─────────────────────────────────────────────────────
     const chatBody = (
         <div className="chat-wrapper">
-            {quizFormGenerating && (
-                <div className="quiz-gen-overlay" role="status" aria-live="polite">
-                    <div className="quiz-gen-card">
-                        <div className="quiz-gen-spinner" aria-hidden="true" />
-                        <p>Generating your quiz with AI…</p>
-                    </div>
-                </div>
-            )}
             <Sidebar
                 sessions={chatSessions}
                 currentSessionId={currentSessionId}
@@ -697,6 +752,7 @@ const Chatbot = ({ user: userProp }) => {
                                 onQuizGenerate={handleQuizFormGenerate}
                                 quizFormGenerating={quizFormGenerating}
                                 onStartQuiz={handleStartQuiz}
+                                onOpenQuiz={handleOpenQuiz}
                             />
                         ))}
 
