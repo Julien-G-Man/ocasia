@@ -335,7 +335,8 @@ Django internals stay at `WARNING`. Format: `[LEVEL] logger.name — message`.
 
 ## Observability (Sentry)
 
-Django initialises Sentry at startup when `SENTRY_DSN` is set.
+Django initialises Sentry at startup when `SENTRY_DSN` is set and `DEBUG` is not `True`, so local runs and
+tests never report. Stack variables are not sent, and `config/sentry_scrub.py` removes keys from every event.
 
 | Service | Integration | Config location |
 |---|---|---|
@@ -346,7 +347,7 @@ Django initialises Sentry at startup when `SENTRY_DSN` is set.
 | Variable | Default | Purpose |
 |---|---|---|
 | `SENTRY_DSN` | *(unset — disables Sentry)* | Project DSN from Sentry dashboard |
-| `ENVIRONMENT` | `"development"` | Tags events as `production`, `staging`, etc. |
+| `ENVIRONMENT` | `"production"` | Tags events as `production`, `staging`, etc. |
 | `SENTRY_TRACES_SAMPLE_RATE` | `"0.1"` | Fraction of transactions sent as performance traces |
 
 Setting `SENTRY_DSN` to an empty string (or omitting it) is safe — Sentry will not initialise

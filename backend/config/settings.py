@@ -19,6 +19,7 @@ from corsheaders.defaults import default_headers
 
 from config.env_values import strip_env_values
 from config.redis_url import usable_redis_url
+from config.sentry_scrub import redact_secrets
 
 load_dotenv()
 strip_env_values(os.environ)
@@ -27,7 +28,8 @@ strip_env_values(os.environ)
 # Sentry — error tracking and performance monitoring
 # ---------------------------------------------------------------------------
 _sentry_dsn = os.getenv("SENTRY_DSN", "")
-if _sentry_dsn:
+# Local runs and tests (DEBUG=True) never report, even with a DSN in .env.
+if _sentry_dsn and os.getenv("DEBUG", "False").lower() != "true":
     try:
         import sentry_sdk
         from sentry_sdk.integrations.django import DjangoIntegration
@@ -35,9 +37,13 @@ if _sentry_dsn:
         sentry_sdk.init(
             dsn=_sentry_dsn,
             integrations=[DjangoIntegration()],
-            environment=os.getenv("ENVIRONMENT", "development"),
+            environment=os.getenv("ENVIRONMENT") or "production",
             traces_sample_rate=float(os.getenv("SENTRY_TRACES_SAMPLE_RATE", "0.1")),
             send_default_pii=False,
+            # Stack variables hold request headers (API keys) and students' text.
+            include_local_variables=False,
+            before_send=redact_secrets,
+            before_send_transaction=redact_secrets,
         )
     except ImportError:
         pass
