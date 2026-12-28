@@ -36,6 +36,20 @@ default once when the configured model fails.
 A provider is silently skipped when its API key is missing — no error is raised, the
 orchestrator just moves to the next one.
 
+## OpenAI Integration
+
+The default model is `gpt-5.6-luna`, for both `OPENAI_MODEL` and the tutor's `TUTOR_MODEL`. The tutor
+is OpenAI-only, so it has no fallback provider.
+
+Calls go to Chat Completions with `reasoning_effort` set to `none` (`OPENAI_REASONING_EFFORT` in
+`apps/core/config.py`). At any other effort this model rejects function tools and a custom
+`temperature` there; moving off `none` means moving the tutor to the Responses API.
+
+Keep two things in mind when changing the model:
+
+- GPT-5 models take `max_completion_tokens`, not `max_tokens`.
+- `gpt-4o` models reject `reasoning_effort`, so an old `TUTOR_MODEL` override breaks the tutor.
+
 ## Claude Integration
 
 Claude uses the official **`anthropic` Python SDK** (`anthropic.AsyncAnthropic`), not raw

@@ -3,6 +3,8 @@
 from functools import lru_cache
 from django.conf import settings
 
+from apps.core.config import settings as ai_settings
+
 
 @lru_cache(maxsize=1)
 def build_chat_model():
@@ -20,7 +22,9 @@ def build_chat_model():
 
     return ChatOpenAI(
         api_key=api_key,
-        model=getattr(settings, "TUTOR_MODEL", "gpt-4o-mini"),
-        temperature=getattr(settings, "TUTOR_TEMPERATURE", 0.3),
+        model=getattr(settings, "TUTOR_MODEL", ai_settings.default("OPENAI_MODEL")),
+        reasoning_effort=ai_settings.OPENAI_REASONING_EFFORT,
+        # In extra_body because LangChain drops temperature for any "gpt-5" model name.
+        extra_body={"temperature": getattr(settings, "TUTOR_TEMPERATURE", 0.3)},
         max_tokens=getattr(settings, "CHATBOT_MAX_TOKENS", 1200),
     )

@@ -89,6 +89,21 @@ class ClaudeProviderTests(SimpleTestCase):
         self.assertEqual(create.await_args.kwargs["output_config"], {"effort": "low"})
 
 
+class OpenAIProviderTests(SimpleTestCase):
+    async def test_turns_reasoning_off_and_limits_output_tokens(self):
+        with override_settings(OPENAI_API_KEY="test-key", OPENAI_MODEL="openai-test"):
+            ai = AIClient(provider_priority=["openai"])
+        create = AsyncMock(return_value=SimpleNamespace(
+            choices=[SimpleNamespace(message=SimpleNamespace(content="Hello from OpenAI"), finish_reason="stop")],
+        ))
+        ai._openai_client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+
+        self.assertEqual(await ai.generate_content(None, "Say hello", max_tokens=50), "Hello from OpenAI")
+        self.assertEqual(create.await_args.kwargs["model"], "openai-test")
+        self.assertEqual(create.await_args.kwargs["max_completion_tokens"], 50)
+        self.assertEqual(create.await_args.kwargs["reasoning_effort"], "none")
+
+
 class GenerateTextTests(SimpleTestCase):
     async def test_a_json_array_reply_stays_json(self):
         with override_settings(OPENAI_API_KEY="test-key"):

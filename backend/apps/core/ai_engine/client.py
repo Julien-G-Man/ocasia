@@ -84,7 +84,7 @@ class AIClient:
 
         # --- OpenAI ---
         self.openai_key = settings.OPENAI_API_KEY
-        self.openai_model = getattr(settings, "OPENAI_MODEL", "gpt-4o-mini")
+        self.openai_model = settings.OPENAI_MODEL
         self._openai_client: Optional[openai.AsyncOpenAI] = (
             openai.AsyncOpenAI(api_key=self.openai_key)
             if self.openai_key else None
@@ -586,7 +586,8 @@ class AIClient:
                     {"role": "system", "content": self._system_msg(prompt)},
                     {"role": "user", "content": prompt},
                 ],
-                max_tokens=max_tokens,
+                max_completion_tokens=max_tokens,
+                reasoning_effort=settings.OPENAI_REASONING_EFFORT,
                 timeout=timeout,
             )
         except openai.AuthenticationError as e:
@@ -628,7 +629,8 @@ class AIClient:
                 messages=all_messages,
                 tools=openai_tools,
                 tool_choice="auto",
-                max_tokens=max_tokens,
+                max_completion_tokens=max_tokens,
+                reasoning_effort=settings.OPENAI_REASONING_EFFORT,
                 timeout=timeout,
             )
         except openai.AuthenticationError as e:
