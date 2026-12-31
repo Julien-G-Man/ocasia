@@ -22,6 +22,18 @@ djangoApi.interceptors.request.use((config) => {
   return config;
 });
 
+// The server no longer accepts this token (account deleted or deactivated, or signed in
+// elsewhere), so stop showing the user as signed in.
+djangoApi.interceptors.response.use(undefined, (error) => {
+  const detail = error?.response?.data?.detail;
+  if (detail === "Invalid token." || detail === "User inactive or deleted.") {
+    localStorage.removeItem("auth_token");
+    localStorage.removeItem("user");
+    window.location.assign("/auth/login");
+  }
+  return Promise.reject(error);
+});
+
 // Requests that wait on an AI model take longer than the default allows.
 export const AI_REQUEST = { timeout: 120000 };
 
