@@ -646,7 +646,7 @@ Removing a user deletes the account but first saves a copy (`DeletedUser`) with 
 
 ## Contact Messages
 
-Every contact form submission is stored and listed at `/admin-dashboard/messages` (`GET /api/dashboard/admin/contact-messages/`, admin only). The browser sends the email through Google Apps Script and posts the message with `already_emailed: true`. If Apps Script fails or is not configured, the backend emails it through Brevo.
+Every contact form submission is stored and listed at `/admin-dashboard/messages` (`GET /api/dashboard/admin/contact-messages/`, admin only). The browser emails the sender a receipt through EmailJS and posts the message with `already_emailed: true`. If EmailJS fails or is not configured, the backend emails it through Brevo.
 
 ---
 
