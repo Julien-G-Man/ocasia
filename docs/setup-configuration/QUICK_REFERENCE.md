@@ -36,7 +36,6 @@ Frontend (`frontend/.env`):
 - `VITE_GOOGLE_CLIENT_ID` - **Google OAuth client ID (must match backend)**
 - `REACT_APP_EMAILJS_PUBLIC_KEY` - EmailJS account public key
 - `REACT_APP_EMAILJS_SERVICE_ID` - EmailJS email service ID
-- `REACT_APP_EMAILJS_TEMPLATE_VERIFY` - EmailJS template ID for verification emails
 
 ## High-Use APIs
 
