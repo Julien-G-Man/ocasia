@@ -318,27 +318,10 @@ class RequestPasswordResetView(APIView):
     throttle_classes = [AuthThrottle]
 
     def post(self, request):
-        serializer = RequestPasswordResetSerializer(data=request.data)
-        if serializer.is_valid():
-            email = serializer.validated_data["email"]
-            try:
-                user = User.objects.get(email=email)
-            except User.DoesNotExist:
-                logger.info("Password reset requested for unknown email: %s", email)
-            else:
-                logger.info("Password reset token generated for: %s", user.email)
-                return Response(
-                    {
-                        "detail": "If an account with that email exists, a reset link has been sent.",
-                        "uid": get_uid(user),
-                        "token": get_token(user),
-                    },
-                    status=status.HTTP_200_OK,
-                )
-
+        # Off: the request endpoint gave the reset token to whoever asked.
         return Response(
-            {"detail": "If an account with that email exists, a reset link has been sent."},
-            status=status.HTTP_200_OK,
+            {"detail": "Password reset is temporarily unavailable."},
+            status=status.HTTP_503_SERVICE_UNAVAILABLE,
         )
 
 
@@ -351,22 +334,10 @@ class ConfirmPasswordResetView(APIView):
     throttle_classes = [AuthThrottle]
 
     def post(self, request):
-        serializer = ConfirmPasswordResetSerializer(data=request.data)
-        if not serializer.is_valid():
-            errors = serializer.errors
-            non_field = errors.get("non_field_errors", [])
-            detail = non_field[0] if non_field else "Password reset failed."
-            return Response({"detail": detail}, status=status.HTTP_400_BAD_REQUEST)
-
-        user = serializer.save()
-
-        # Invalidate all existing auth tokens — forces re-login with new password
-        Token.objects.filter(user=user).delete()
-
-        logger.info("Password reset confirmed for: %s", user.email)
+        # Off: the request endpoint gave the reset token to whoever asked.
         return Response(
-            {"detail": "Password reset successfully. Please log in with your new password."},
-            status=status.HTTP_200_OK,
+            {"detail": "Password reset is temporarily unavailable."},
+            status=status.HTTP_503_SERVICE_UNAVAILABLE,
         )
 
 
