@@ -65,3 +65,29 @@ class GameTests(TestCase):
         await host._finish_game()
 
         player.send_json.assert_awaited_once()
+
+    async def test_no_points_once_the_answer_is_revealed(self):
+        host = await self.start_question()
+        await host._broadcast_question_end(await host._get_state(), 0)
+        late = self.consumer(self.users[1])
+
+        await self.answer(late)
+
+        late.send_json.assert_not_awaited()
+
+    async def test_no_answers_before_the_first_question(self):
+        host = self.consumer(self.users[0])
+        await host._init_game_state()
+
+        await self.answer(host, idx=-1)
+
+        host.send_json.assert_not_awaited()
+
+    async def test_someone_who_never_joined_cannot_answer(self):
+        await self.start_question()
+        outsider = self.consumer(await User.objects.acreate(email="x@example.com", username="outsider"))
+
+        await self.answer(outsider)
+
+        outsider.send_json.assert_not_awaited()
+

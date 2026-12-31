@@ -73,6 +73,11 @@ class ClashConsumer(AsyncJsonWebsocketConsumer):
             await self.close(code=4003)
             return
 
+        # The lobby connects before a player has joined, but a running game is for players only.
+        if self.room.status == ClashRoom.ACTIVE and not await self._is_player():
+            await self.close(code=4003)
+            return
+
         await self.channel_layer.group_add(self.group_name, self.channel_name)
         await self.accept()
         self.connected = True
@@ -158,7 +163,8 @@ class ClashConsumer(AsyncJsonWebsocketConsumer):
 
     async def handle_submit_answer(self, content):
         state = await self._get_state()
-        if not state:
+        # Closed during the countdown and from the moment the answer is revealed.
+        if not state or not state.get('open') or not await self._is_player():
             return
 
         q_idx = content.get('question_index')
@@ -248,6 +254,7 @@ class ClashConsumer(AsyncJsonWebsocketConsumer):
 
         state['current_question'] = idx
         state['question_start_time'] = time.time()
+        state['open'] = True
         await self._set_state(state)
 
         q = self.room.questions[idx]
@@ -266,6 +273,7 @@ class ClashConsumer(AsyncJsonWebsocketConsumer):
         if state.get('ended_question') == idx:
             return
         state['ended_question'] = idx
+        state['open'] = False  # close before revealing the answer
         await self._set_state(state)
 
         q = self.room.questions[idx]
@@ -348,6 +356,10 @@ class ClashConsumer(AsyncJsonWebsocketConsumer):
     def _answer_key(self, q_idx, user_id):
         return f'clash_answer_{self.room.pk}_{q_idx}_{user_id}'
 
+    @sync_to_async
+    def _is_player(self) -> bool:
+        return ClashParticipant.objects.filter(room=self.room, user=self.user).exists()
+
     async def _player_ids(self) -> list:
         ids = await sync_to_async(list)(
             ClashParticipant.objects.filter(room=self.room).values_list('user_id', flat=True)
@@ -380,6 +392,7 @@ class ClashConsumer(AsyncJsonWebsocketConsumer):
             'status': 'active',
             'current_question': -1,
             'ended_question': -1,
+            'open': False,
         }
         await sync_to_async(cache.set)(self._state_key(), state, timeout=7200)
 
