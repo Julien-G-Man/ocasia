@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AdminAppShell from '../../components/AppShell/AdminAppShell';
 import { useAuth } from '../../context/AuthContext';
 import { dashboardService } from '../../services/dashboard';
+import { getApiErrorMessage } from '../../services/api';
 import './AdminDashboard.css';
 
 const nfmt = (v) => (typeof v === 'number' ? v.toLocaleString() : (v ?? '0'));
@@ -30,13 +31,31 @@ export default function AdminUsers() {
       .finally(() => setLoadingUsers(false));
   }, [isAuthenticated, getUserRole]);
 
-  const handleRemoveUser = async (userId) => {
-    if (!window.confirm('Remove this user? This cannot be undone.')) return;
+  const [pending, setPending] = useState(null); // the user awaiting confirmation
+  const [removing, setRemoving] = useState(false);
+  const [removeError, setRemoveError] = useState('');
+  const dialogRef = useRef(null);
+
+  useEffect(() => {
+    if (pending) dialogRef.current?.showModal();
+  }, [pending]);
+
+  const closeDialog = () => {
+    setPending(null);
+    setRemoveError('');
+  };
+
+  const confirmRemove = async () => {
+    setRemoving(true);
+    setRemoveError('');
     try {
-      await dashboardService.removeUser(userId);
-      setUsers((prev) => prev.filter((u) => u.id !== userId));
+      await dashboardService.removeUser(pending.id);
+      setUsers((prev) => prev.filter((u) => u.id !== pending.id));
+      closeDialog();
     } catch (err) {
-      console.error('Failed to remove user:', err);
+      setRemoveError(getApiErrorMessage(err, 'Could not remove this user.'));
+    } finally {
+      setRemoving(false);
     }
   };
 
@@ -100,7 +119,7 @@ export default function AdminUsers() {
                         </button>
                         <button
                           className="db-btn db-btn-danger db-btn-sm"
-                          onClick={() => handleRemoveUser(u.id)}
+                          onClick={() => setPending(u)}
                           title="Remove user account"
                         >
                           Remove
@@ -112,6 +131,30 @@ export default function AdminUsers() {
               </tbody>
             </table>
           </div>
+        )}
+
+        {pending && (
+          <dialog
+            ref={dialogRef}
+            className="db-confirm"
+            aria-labelledby="confirm-remove-title"
+            onCancel={(e) => { e.preventDefault(); if (!removing) closeDialog(); }}
+          >
+            <h2 id="confirm-remove-title">Remove {pending.username}?</h2>
+            <p>
+              This permanently deletes the account for <strong>{pending.email}</strong>, with
+              their quizzes, flashcards and Clash history. It cannot be undone.
+            </p>
+            {removeError && <p className="db-confirm-error" role="alert">{removeError}</p>}
+            <div className="db-confirm-actions">
+              <button className="db-btn db-btn-ghost db-btn-sm" onClick={closeDialog} disabled={removing}>
+                Cancel
+              </button>
+              <button className="db-btn db-btn-danger db-btn-sm" onClick={confirmRemove} disabled={removing}>
+                {removing ? 'Removing…' : 'Remove user'}
+              </button>
+            </div>
+          </dialog>
         )}
       </main>
     </AdminAppShell>
