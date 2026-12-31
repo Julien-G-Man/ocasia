@@ -74,30 +74,21 @@ const Home = ({ user }) => {
     const form = e.currentTarget;
     const formData = new FormData(form);
     const payload = {
-      name: formData.get("name"),
-      email: formData.get("email"),
-      title: formData.get("title"),
-      message: formData.get("message"),
+      name: formData.get("name").trim(),
+      email: formData.get("email").trim(),
+      title: formData.get("title").trim(),
+      message: formData.get("message").trim(),
     };
 
-    const gasUrl = (import.meta.env.VITE_GAS_CONTACT_URL || "")
-      .replace(/^["']|["']$/g, "")
-      .trim() || null;
-
-    // The backend keeps every message for the admin dashboard. It also emails it
-    // unless EmailJS or Google Apps Script already has.
-    const sendToBackend = (alreadyEmailed) =>
-      djangoApi.post("/dashboard/contact/", { ...payload, already_emailed: alreadyEmailed });
-
-    const sendThroughGas = async () => {
-      const res = await fetch(gasUrl, {
-        method: "POST",
-        body: JSON.stringify(payload),
-        headers: { "Content-Type": "text/plain" },
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error || "GAS error");
-    };
+    // The browser checks these lengths too, but it counts surrounding spaces and the server doesn't.
+    const short = Object.entries({ name: 2, title: 5, message: 10 })
+      .find(([field, min]) => payload[field].length < min);
+    if (short) {
+      const [field, min] = short;
+      setContactIsError(true);
+      setContactStatus(`${field === "title" ? "subject" : field} needs at least ${min} characters.`);
+      return;
+    }
 
     try {
       setIsSendingContact(true);
@@ -110,21 +101,8 @@ const Home = ({ user }) => {
         console.error("Contact form EmailJS error:", err);
       }
 
-      if (!emailed && gasUrl) {
-        try {
-          await sendThroughGas();
-          emailed = true;
-        } catch (err) {
-          console.error("Contact form GAS error:", err);
-        }
-      }
-
-      if (emailed) {
-        // Already delivered, so a failure to record it is not the sender's problem.
-        sendToBackend(true).catch((err) => console.error("Contact message not recorded:", err));
-      } else {
-        await sendToBackend(false);
-      }
+      // Saved for the admin dashboard. The backend emails it if EmailJS couldn't.
+      await djangoApi.post("/dashboard/contact/", { ...payload, already_emailed: emailed });
 
       setContactIsError(false);
       setContactStatus("Thanks for reaching out. We will get back to you soon.");
@@ -132,7 +110,11 @@ const Home = ({ user }) => {
     } catch (err) {
       console.error("Contact form error:", err);
       setContactIsError(true);
-      setContactStatus("We could not send your message right now. Please try again.");
+      // Say what the server objected to, such as a subject that is too short.
+      const [field, problem] = Object.entries(err.response?.data ?? {})[0] ?? [];
+      setContactStatus(Array.isArray(problem)
+        ? `${field}: ${problem[0]}`
+        : "We could not send your message right now. Please try again.");
     } finally {
       setIsSendingContact(false);
       setTimeout(() => setContactStatus(""), 3500);

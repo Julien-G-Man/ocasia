@@ -40,6 +40,12 @@ class ContactInboxTests(APITestCase):
         self.assertEqual(ContactMessage.objects.count(), 1)
         send.assert_not_called()
 
+    def test_ordinary_words_and_symbols_are_accepted(self, send):
+        message = {**MESSAGE, "title": "Subscription", "message": "Is x < y in the description?"}
+
+        self.assertEqual(self.client.post(CONTACT_URL, message, format="json").status_code, 200)
+        self.assertEqual(ContactMessage.objects.get().message, message["message"])
+
     def test_only_admins_can_read_messages(self, send):
         self.client.post(CONTACT_URL, MESSAGE, format="json")
         student = User.objects.create_user(email="s@example.com", username="student", password="Pass-word-123")
