@@ -384,7 +384,6 @@ Auth emails are sent by **EmailJS on the frontend** — the backend generates th
 REACT_APP_EMAILJS_PUBLIC_KEY=
 REACT_APP_EMAILJS_SERVICE_ID=
 REACT_APP_EMAILJS_TEMPLATE_VERIFY=
-REACT_APP_EMAILJS_TEMPLATE_RESET=
 ```
 
 Templates are managed in the [EmailJS dashboard](https://dashboard.emailjs.com/).
