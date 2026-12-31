@@ -139,8 +139,7 @@ export default function ClashPlay() {
         }
 
         case "answer_confirmed": {
-          setFeedback(msg);
-          setMyScore(msg.total_score);
+          // Receipt only. The result arrives with the reveal.
           setPhase("answered"); phaseRef.current = "answered";
           break;
         }
@@ -149,6 +148,13 @@ export default function ClashPlay() {
           clearInterval(timerRef.current);
           setReveal(msg);
           setStandings(msg.top3 || []);
+
+          const mine = msg.results?.[myId];
+          const total = msg.your_scores?.[myId] ?? 0;
+          if (mine) {
+            setFeedback({ ...mine, total_score: total });
+            setMyScore(total);
+          }
           setPhase("reveal"); phaseRef.current = "reveal";
 
           if (myId && msg.your_scores) {
@@ -188,8 +194,8 @@ export default function ClashPlay() {
   const timerPct = timeLimit > 0 ? Math.min(100, (timeRemaining / timeLimit) * 100) : 0;
   const timerClass = timerPct <= 15 ? "danger" : timerPct <= 33 ? "warning" : "";
   const timerSecs = Math.ceil(timeRemaining);
-  const correctAns = reveal?.correct_answer ?? feedback?.correct_answer;
-  const showReveal = phase === "reveal" || (phase === "answered" && feedback);
+  const correctAns = reveal?.correct_answer;
+  const showReveal = phase === "reveal";
   const myOutsideTop3 = myRank && myRank > 3;
 
   // ── Connecting ──
@@ -274,7 +280,7 @@ export default function ClashPlay() {
                 {feedback.correct ? "Correct" : "Incorrect"}
               </span>
               <span className="clash-feedback-score">
-                {feedback.correct ? `+${feedback.points_earned} pts` : "No points"}
+                {feedback.correct ? `+${feedback.points} pts` : "No points"}
                 {" · "}Total: {feedback.total_score}
               </span>
             </div>

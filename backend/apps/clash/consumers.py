@@ -194,16 +194,10 @@ class ClashConsumer(AsyncJsonWebsocketConsumer):
         )
         if not recorded:
             return
-        total = self._totals(await self._answers([user_id]))[user_id]
 
-        # Private confirmation — only this player sees this
-        await self.send_json({
-            'type': 'answer_confirmed',
-            'correct': is_correct,
-            'points_earned': points,
-            'total_score': total,
-            'correct_answer': correct_answer,
-        })
+        # Only acknowledge receipt. Whether it was right, and the points, would give the
+        # answer away while others are still playing; they arrive with the reveal.
+        await self.send_json({'type': 'answer_confirmed', 'question_index': q_idx})
 
     # ─────────────────────────── Game loop ───────────────────────────
 
@@ -272,7 +266,8 @@ class ClashConsumer(AsyncJsonWebsocketConsumer):
         await self._set_state(state)
 
         q = self.room.questions[idx]
-        scores = self._totals(await self._answers(await self._player_ids()))
+        answers = await self._answers(await self._player_ids())
+        scores = self._totals(answers)
         ranking = await self._build_ranking(scores)
 
         await self.channel_layer.group_send(self.group_name, {
@@ -282,6 +277,10 @@ class ClashConsumer(AsyncJsonWebsocketConsumer):
             'explanation': q.get('explanation', ''),
             'top3': ranking[:3],
             'your_scores': scores,   # client uses own user_id to look up their score
+            'results': {             # and here, how they did on this question
+                user_id: {'correct': a['correct'], 'points': a['points']}
+                for user_id, given in answers.items() for a in given if a['q_idx'] == idx
+            },
         })
 
     async def _finish_game(self):

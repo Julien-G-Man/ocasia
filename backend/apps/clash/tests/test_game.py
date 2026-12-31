@@ -55,9 +55,9 @@ class GameTests(TestCase):
         await asyncio.gather(*(self.answer(player) for player in players))
         await host._finish_game()
 
-        told = sorted(player.send_json.await_args.args[0]["total_score"] for player in players)
-        self.assertEqual(sorted(await self.scores()), told)
-        self.assertGreater(told[0], 0)
+        saved = await self.scores()
+        self.assertEqual(len(saved), 8)
+        self.assertGreater(min(saved), 0)
 
     async def test_a_second_answer_to_the_same_question_is_ignored(self):
         host = await self.start_question()
@@ -116,4 +116,17 @@ class GameTests(TestCase):
         game_loop.assert_called_once()
         for tap in taps:
             tap.send_json.assert_not_awaited()
+
+    async def test_the_answer_is_not_given_away_before_the_reveal(self):
+        host = await self.start_question()
+        player = self.consumer(self.users[1])
+
+        await self.answer(player)
+
+        player.send_json.assert_awaited_once_with({"type": "answer_confirmed", "question_index": 0})
+        await host._broadcast_question_end(await host._get_state(), 0)
+        reveal = host.channel_layer.group_send.await_args.args[1]
+        self.assertEqual(reveal["correct_answer"], "A")
+        self.assertTrue(reveal["results"][str(self.users[1].id)]["correct"])
+        self.assertGreater(reveal["results"][str(self.users[1].id)]["points"], 0)
 
