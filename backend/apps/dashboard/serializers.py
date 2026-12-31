@@ -17,6 +17,8 @@ class ContactFormSerializer(serializers.Serializer):
     name = serializers.CharField(min_length=2, max_length=120)
     email = serializers.EmailField(max_length=254)
     message = serializers.CharField(min_length=10, max_length=5000)
+    # The browser sets this when Google Apps Script has already emailed the message.
+    already_emailed = serializers.BooleanField(default=False)
 
     def validate_title(self, value):
         return _no_html(value)

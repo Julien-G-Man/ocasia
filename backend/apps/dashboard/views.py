@@ -16,7 +16,7 @@ from apps.quiz.models import QuizSession
 from apps.tutor.models import TutorSession, TutorMessage
 from apps.accounts.serializers import user_to_dict
 from apps.accounts.services import EmailDeliveryError
-from .models import QuizExperienceRating, AnonymousUsageEvent, AIResponseLatency
+from .models import QuizExperienceRating, AnonymousUsageEvent, AIResponseLatency, ContactMessage
 from .serializers import ContactFormSerializer, NewsletterSerializer, QuizFeedbackSerializer
 from .services import send_contact_emails, send_newsletter_emails
 from .helpers import _calculate_streak, _tokens_from_chars, _safe_char_sum, _collect_admin_activity, _cost_from_tokens
@@ -717,14 +717,19 @@ class ContactMessageView(APIView):
         serializer = ContactFormSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        try:
-            send_contact_emails(**serializer.validated_data)
-        except (EmailDeliveryError, ValueError) as exc:
-            logger.exception("Contact email delivery failed: %s", exc)
-            return Response(
-                {"detail": "Message saved but email delivery is temporarily unavailable."},
-                status=202,
-            )
+        data = dict(serializer.validated_data)
+        already_emailed = data.pop("already_emailed")
+        ContactMessage.objects.create(**data)
+
+        if not already_emailed:
+            try:
+                send_contact_emails(**data)
+            except (EmailDeliveryError, ValueError) as exc:
+                logger.exception("Contact email delivery failed: %s", exc)
+                return Response(
+                    {"detail": "Message saved but email delivery is temporarily unavailable."},
+                    status=202,
+                )
 
         return Response({"detail": "Message sent successfully."})
 
@@ -841,6 +846,25 @@ class QuizFeedbackView(APIView):
             'source': source,
             'total_ratings': int(aggregate.get('total') or 0),
             'average_rating': round(float(aggregate.get('average') or 0), 2),
+        })
+
+
+class AdminContactMessageListView(APIView):
+    """GET /api/dashboard/admin/contact-messages/ - newest first."""
+    permission_classes = [IsAuthenticated, IsAdminUser]
+
+    def get(self, request):
+        try:
+            limit = int(request.query_params.get('limit', 100))
+        except (TypeError, ValueError):
+            limit = 100
+        limit = max(1, min(limit, 200))
+
+        return Response({
+            'messages': list(
+                ContactMessage.objects.values('id', 'name', 'email', 'title', 'message', 'created_at')[:limit]
+            ),
+            'total': ContactMessage.objects.count(),
         })
 
 
