@@ -18,6 +18,6 @@ The backend creates the token **and** emails the link. The browser never receive
 ## Configuration (backend)
 
 - `FRONTEND_URL`: where the link points (defaults to `https://ocasia.live` when `DEBUG` is off).
-- One working email backend: `BREVO_API_KEY` or `RESEND_API_KEY` (SMTP is blocked on Render's free tier), plus `DEFAULT_FROM_EMAIL`. `EMAIL_BACKEND_PRIORITY` sets the order.
+- `BREVO_API_KEY` and `DEFAULT_FROM_EMAIL` (a verified sender in Brevo).
 
 Templates: `backend/apps/accounts/templates/accounts/emails/password_reset.{txt,html}`.

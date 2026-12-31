@@ -20,6 +20,7 @@ import AdminSettings from "./pages/Dashboards/AdminSettings";
 import AdminUserDetails from "./pages/Dashboards/AdminUserDetails";
 import AdminActivity from "./pages/Dashboards/AdminActivity";
 import AdminRatings from "./pages/Dashboards/AdminRatings";
+import AdminMessages from "./pages/Dashboards/AdminMessages";
 import CreateQuiz from "./pages/Quiz/CreateQuiz";
 import Quiz from "./pages/Quiz/Quiz";
 import QuizById from "./pages/Quiz/QuizById";
@@ -126,6 +127,7 @@ function App() {
             <Route path="/admin-dashboard/profile" element={<ProtectedRoute requireAdmin><Profile ShellComponent={AdminAppShell} /></ProtectedRoute>} />
             <Route path="/admin-dashboard/user/:id" element={<ProtectedRoute requireAdmin><AdminUserDetails /></ProtectedRoute>} />
             <Route path="/admin-dashboard/activity" element={<ProtectedRoute requireAdmin><AdminActivity /></ProtectedRoute>} />
+            <Route path="/admin-dashboard/messages" element={<ProtectedRoute requireAdmin><AdminMessages /></ProtectedRoute>} />
             <Route path="/admin-dashboard/ratings" element={<ProtectedRoute requireAdmin><AdminRatings /></ProtectedRoute>} />
             <Route path="/admin-dashboard/clashes" element={<ProtectedRoute requireAdmin><AdminClash /></ProtectedRoute>} />
             <Route path="/admin-dashboard/clashes/:code" element={<ProtectedRoute requireAdmin><AdminClashDetail /></ProtectedRoute>} />

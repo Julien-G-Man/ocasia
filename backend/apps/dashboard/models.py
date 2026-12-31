@@ -96,4 +96,17 @@ class AIResponseLatency(models.Model):
         return int(deleted)
 
 
-__all__ = ["SystemSettings", "QuizExperienceRating", "AnonymousUsageEvent", "AIResponseLatency"]
+class ContactMessage(models.Model):
+    """A message from the public contact form, kept for the admin dashboard."""
+
+    name = models.CharField(max_length=120)
+    email = models.EmailField(max_length=254)
+    title = models.CharField(max_length=180)
+    message = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
+__all__ = ["SystemSettings", "QuizExperienceRating", "AnonymousUsageEvent", "AIResponseLatency", "ContactMessage"]

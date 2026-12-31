@@ -17,4 +17,5 @@ urlpatterns = [
     path('dashboard/admin/users/<int:user_id>/',  views.AdminUserDeleteView.as_view()),
     path('dashboard/admin/settings/',             views.AdminSystemSettingsView.as_view()),
     path('dashboard/admin/quiz-feedback/',        views.AdminQuizFeedbackListView.as_view()),
+    path('dashboard/admin/contact-messages/',     views.AdminContactMessageListView.as_view()),
 ]

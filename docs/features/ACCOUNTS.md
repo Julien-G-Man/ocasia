@@ -368,25 +368,20 @@ Per-address limits are high because a campus can share one address. The address 
 
 ### Auth Emails (Verification & Password Reset)
 
-Sent by the backend through the delivery chain below. See [EMAIL_VERIFICATION.md](../authentication/EMAIL_VERIFICATION.md) and [PASSWORD_RESET.md](../authentication/PASSWORD_RESET.md).
+Sent by the backend through Brevo (below). See [EMAIL_VERIFICATION.md](../authentication/EMAIL_VERIFICATION.md) and [PASSWORD_RESET.md](../authentication/PASSWORD_RESET.md).
 
-### Dashboard Emails (Contact Form, Newsletter)
+### Brevo
 
-Dashboard emails (contact form, newsletter) use a backend delivery chain via Brevo → Resend → SMTP. Configuration is environment-based.
+All backend email (verification, password reset, newsletter, contact form) goes through Brevo. The Google welcome email uses EmailJS on the frontend.
 
 ```bash
-EMAIL_BACKEND_PRIORITY=brevo,resend,smtp   # order of preference
-
-# Brevo (300 emails/day free, no custom domain required)
 BREVO_API_KEY=...
-
-# Resend (requires verified custom domain)
-RESEND_API_KEY=...
-
-# SMTP (blocked on Render free tier — use for local dev or paid hosting)
-AUTH_EMAIL_HOST_USER=...
-AUTH_EMAIL_HOST_PASSWORD=...
+DEFAULT_FROM_EMAIL=Ocasia <no-reply@your-domain>   # or a bare address; must be a verified sender in Brevo
 ```
+
+With no `BREVO_API_KEY` and `DEBUG=true`, emails are printed to the console instead.
+
+The free plan allows 300 emails a day. Past that, signup still works but its verification email may not arrive.
 
 ---
 

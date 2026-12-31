@@ -638,15 +638,15 @@ GET /api/dashboard/admin/users/?page=1&page_size=50
 
 ---
 
+## Contact Messages
+
+Every contact form submission is stored and listed at `/admin-dashboard/messages` (`GET /api/dashboard/admin/contact-messages/`, admin only). The browser sends the email through Google Apps Script and posts the message with `already_emailed: true`. If Apps Script fails or is not configured, the backend emails it through Brevo.
+
+---
+
 ## Email Delivery (Contact & Newsletter)
 
-Contact form and newsletter subscriptions use the **multi-provider email system** (see [ACCOUNTS.md](./ACCOUNTS.md#email-delivery) for details).
-
-Providers are attempted in order:
-1. Brevo
-2. Resend
-3. Django SMTP
-4. Console (development)
+Contact form and newsletter emails from the backend go through Brevo (see [ACCOUNTS.md](./ACCOUNTS.md#email-delivery)).
 
 ---
 
