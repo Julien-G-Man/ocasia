@@ -1,3 +1,5 @@
+from unittest import mock
+
 from django.core.cache import cache
 from django.test import override_settings
 from rest_framework.test import APITestCase
@@ -8,6 +10,7 @@ LOGIN_URL = "/api/auth/login/"
 
 
 @override_settings(SECURE_SSL_REDIRECT=False)
+@mock.patch("apps.accounts.services._send_email", new=mock.Mock())  # never send real mail
 class AuthThrottleTests(APITestCase):
     def setUp(self):
         cache.clear()

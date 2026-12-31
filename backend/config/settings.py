@@ -292,34 +292,12 @@ ADMIN_EMAIL = os.getenv("ADMIN_EMAIL")
 PAYSTACK_PUBLIC_KEY = os.getenv("PAYSTACK_PUBLIC_KEY", "")   
 PAYSTACK_SECRET_KEY = os.getenv("PAYSTACK_SECRET_KEY", "") 
 
-# Password reset and dashboard emails. Verification and welcome emails use EmailJS on the frontend
-EMAIL_BACKEND_PRIORITY = os.getenv("EMAIL_BACKEND_PRIORITY")  # brevo, resend, smtp, console
-RESEND_API_KEY = os.getenv("RESEND_API_KEY")
+# Email goes through Brevo (the welcome email uses EmailJS on the frontend).
+# With no key and DEBUG on, emails are printed to the console instead.
 BREVO_API_KEY = os.getenv("BREVO_API_KEY")
-
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL")
 
-AUTH_EMAIL_HOST_USER = os.getenv("AUTH_EMAIL_HOST_USER")
-AUTH_EMAIL_HOST_PASSWORD = os.getenv("AUTH_EMAIL_HOST_PASSWORD")
-
 AUTH_USER_MODEL = "accounts.User"
-
-# Welcome and general emails
-WELCOME_EMAIL_HOST_USER = os.getenv("WELCOME_EMAIL_HOST_USER")
-WELCOME_EMAIL_HOST_PASSWORD = os.getenv("WELCOME_EMAIL_HOST_PASSWORD")
-
-
-if not DEBUG:
-    EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
-else:
-    EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
-
-EMAIL_HOST = 'smtp.gmail.com'
-EMAIL_PORT = 587
-EMAIL_USE_TLS = True
-EMAIL_HOST_USER = AUTH_EMAIL_HOST_USER
-EMAIL_HOST_PASSWORD = AUTH_EMAIL_HOST_PASSWORD
-
 
 # CORS / CSRF configuration to allow React frontend
 CORS_ALLOWED_ORIGINS = [

@@ -1,4 +1,5 @@
 import logging
+from email.utils import parseaddr
 from django.conf import settings
 from apps.accounts.services import send_templated_email
 
@@ -8,8 +9,7 @@ logger = logging.getLogger(__name__)
 def _admin_recipient() -> str:
     return (
         getattr(settings, "ADMIN_EMAIL", None)
-        or getattr(settings, "DEFAULT_FROM_EMAIL", None)
-        or getattr(settings, "AUTH_EMAIL_HOST_USER", None)
+        or parseaddr(settings.DEFAULT_FROM_EMAIL or "")[1]
     )
 
 
