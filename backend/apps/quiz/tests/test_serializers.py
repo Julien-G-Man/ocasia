@@ -68,6 +68,23 @@ class QuizSubmitRequestSerializerTests(SimpleTestCase):
         self.assertEqual(serializer.validated_data["time_limit"], 0)
         self.assertFalse(serializer.validated_data["exam_mode"])
 
+    def test_rejects_more_written_answers_than_a_quiz_can_have(self):
+        # A written question hidden among the multiple-choice ones still counts.
+        for key in ("short_questions", "mcq_questions"):
+            serializer = QuizSubmitRequestSerializer(
+                data={"quiz_data": {key: [{"question": "Why?"}] * 11}}
+            )
+
+            self.assertFalse(serializer.is_valid(), key)
+
+    def test_accepts_the_largest_quiz(self):
+        serializer = QuizSubmitRequestSerializer(data={"quiz_data": {
+            "mcq_questions": [{"options": ["a", "b"]}] * 30,
+            "short_questions": [{"question": "Why?"}] * 10,
+        }})
+
+        self.assertTrue(serializer.is_valid(), serializer.errors)
+
     def test_rejects_non_dict_quiz_data(self):
         serializer = QuizSubmitRequestSerializer(data={"quiz_data": []})
 

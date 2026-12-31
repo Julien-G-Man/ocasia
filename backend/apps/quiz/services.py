@@ -26,6 +26,7 @@ from apps.quiz.utils.scoring import format_mcq_answer
 
 logger = logging.getLogger(__name__)
 MAX_STUDY_CHARS = 16_000
+MAX_GRADING_CHARS = 2_000  # per question, correct answer and student answer
 
 
 class QuizGenerationError(ValueError):
@@ -183,7 +184,9 @@ async def evaluate_short_answer(question: str, correct_answer: str, user_answer:
     if not user_answer.strip():
         return {"is_correct": False, "score": 0.0, "reasoning": "No answer provided."}
 
-    prompt = build_short_answer_prompt(question, correct_answer, user_answer)
+    prompt = build_short_answer_prompt(
+        *(str(text)[:MAX_GRADING_CHARS] for text in (question, correct_answer, user_answer))
+    )
 
     try:
         raw = await ai_client.generate_text(prompt, max_tokens=512, timeout=30)
