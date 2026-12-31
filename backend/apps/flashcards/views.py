@@ -448,14 +448,16 @@ def update_flashcard(request):
 
         payload = serializer.validated_data
 
-        card = Flashcard.objects.select_for_update().get(
-            id=payload["card_id"],
-            deck__user=user,
-        )
+        # select_for_update() only works inside a transaction.
+        with transaction.atomic():
+            card = Flashcard.objects.select_for_update().get(
+                id=payload["card_id"],
+                deck__user=user,
+            )
 
-        card.question = payload["question"]
-        card.answer = payload["answer"]
-        card.save(update_fields=["question", "answer"])
+            card.question = payload["question"]
+            card.answer = payload["answer"]
+            card.save(update_fields=["question", "answer"])
 
         return JsonResponse({
             "status": "updated",
