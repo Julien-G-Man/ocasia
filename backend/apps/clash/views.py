@@ -378,6 +378,9 @@ async def clash_results(request, room_code):
     my_participant = next((p for p in participants if p.user_id == user.id), None)
     if not my_participant:
         return JsonResponse({"detail": "You did not participate in this clash."}, status=403)
+    # The response carries every question's answer.
+    if room.status != ClashRoom.FINISHED:
+        return JsonResponse({"detail": "This Clash has not finished yet."}, status=400)
 
     return JsonResponse({
         "room_code": room.room_code,

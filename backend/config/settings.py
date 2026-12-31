@@ -162,6 +162,8 @@ else:
     CACHES = {
         "default": {
             "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            # The default of 300 entries is too few for one Clash game's answers.
+            "OPTIONS": {"MAX_ENTRIES": 10000},
         }
     }
 

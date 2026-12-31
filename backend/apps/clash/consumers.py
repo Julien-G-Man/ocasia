@@ -8,7 +8,8 @@ Game flow:
   disconnect → leave group, update lobby
 
 Redis keys (TTL 2h):
-  clash_state_{room_code}    — live game state dict
+  clash_state_{room_code}    — current question; written only by the game loop
+  clash_answer_{room_id}_{q_idx}_{user_id} — one player's answer, written once
   clash_presence_{room_code} — {user_id: username} online map
 """
 import asyncio
@@ -72,6 +73,11 @@ class ClashConsumer(AsyncJsonWebsocketConsumer):
             await self.close(code=4003)
             return
 
+        # The lobby connects before a player has joined, but a running game is for players only.
+        if self.room.status == ClashRoom.ACTIVE and not await self._is_player():
+            await self.close(code=4003)
+            return
+
         await self.channel_layer.group_add(self.group_name, self.channel_name)
         await self.accept()
         self.connected = True
@@ -100,7 +106,7 @@ class ClashConsumer(AsyncJsonWebsocketConsumer):
                         'options': q.get('options', []),
                         'time_limit': self.room.time_per_question,
                         'time_remaining': remaining,
-                        'scores': state.get('scores', {}),
+                        'scores': self._totals(await self._answers(await self._player_ids())),
                     })
 
     async def disconnect(self, close_code):
@@ -122,15 +128,6 @@ class ClashConsumer(AsyncJsonWebsocketConsumer):
     # ─────────────────────────── Client message handlers ───────────────────────────
 
     async def handle_start_game(self):
-        # Re-fetch to get fresh status
-        self.room = await sync_to_async(
-            ClashRoom.objects.get
-        )(pk=self.room.pk)
-
-        if self.room.status != ClashRoom.WAITING:
-            await self.send_json({'type': 'error', 'message': 'Game already started.'})
-            return
-
         is_host = await sync_to_async(
             ClashParticipant.objects.filter(
                 room=self.room, user=self.user, is_host=True
@@ -140,10 +137,14 @@ class ClashConsumer(AsyncJsonWebsocketConsumer):
             await self.send_json({'type': 'error', 'message': 'Only the host can start the Clash.'})
             return
 
-        # Mark active
-        self.room.status = ClashRoom.ACTIVE
-        self.room.started_at = timezone.now()
-        await sync_to_async(self.room.save)()
+        # Flip WAITING -> ACTIVE in one query, so only one request can start the game.
+        # A repeated start does nothing.
+        started = await sync_to_async(
+            ClashRoom.objects.filter(pk=self.room.pk, status=ClashRoom.WAITING).update
+        )(status=ClashRoom.ACTIVE, started_at=timezone.now())
+        if not started:
+            return
+        self.room = await sync_to_async(ClashRoom.objects.get)(pk=self.room.pk)
 
         await self._init_game_state()
 
@@ -157,7 +158,8 @@ class ClashConsumer(AsyncJsonWebsocketConsumer):
 
     async def handle_submit_answer(self, content):
         state = await self._get_state()
-        if not state:
+        # Closed during the countdown and from the moment the answer is revealed.
+        if not state or not state.get('open') or not await self._is_player():
             return
 
         q_idx = content.get('question_index')
@@ -168,9 +170,6 @@ class ClashConsumer(AsyncJsonWebsocketConsumer):
             return
 
         user_id = str(self.user.id)
-        if user_id in state.get('answered', {}):
-            return  # already submitted
-
         questions = self.room.questions
         if q_idx >= len(questions):
             return
@@ -188,25 +187,17 @@ class ClashConsumer(AsyncJsonWebsocketConsumer):
             time_ratio = max(0.0, 1.0 - elapsed_s / self.room.time_per_question)
             points = BASE_POINTS + int(SPEED_BONUS_MAX * time_ratio)
 
-        # Atomic-ish update in Redis
-        state['answered'][user_id] = {'correct': is_correct, 'points': points}
-        state['scores'][user_id] = state['scores'].get(user_id, 0) + points
+        # add() writes only if the key is absent (atomic in Redis), so simultaneous
+        # answers cannot overwrite each other and a second submission is ignored.
+        recorded = await sync_to_async(cache.add)(
+            self._answer_key(q_idx, user_id), {'correct': is_correct, 'points': points}, timeout=7200
+        )
+        if not recorded:
+            return
 
-        ua = state.setdefault('user_answers', {})
-        if user_id not in ua:
-            ua[user_id] = []
-        ua[user_id].append({'q_idx': q_idx, 'correct': is_correct, 'points': points})
-
-        await self._set_state(state)
-
-        # Private confirmation — only this player sees this
-        await self.send_json({
-            'type': 'answer_confirmed',
-            'correct': is_correct,
-            'points_earned': points,
-            'total_score': state['scores'][user_id],
-            'correct_answer': correct_answer,
-        })
+        # Only acknowledge receipt. Whether it was right, and the points, would give the
+        # answer away while others are still playing; they arrive with the reveal.
+        await self.send_json({'type': 'answer_confirmed', 'question_index': q_idx})
 
     # ─────────────────────────── Game loop ───────────────────────────
 
@@ -221,7 +212,8 @@ class ClashConsumer(AsyncJsonWebsocketConsumer):
                 await self._broadcast_question(idx)
 
                 # Re-fetch count each question so disconnected players don't stall the game
-                participant_count = await sync_to_async(self.room.participants.count)()
+                players = await self._player_ids()
+                answer_keys = [self._answer_key(idx, user_id) for user_id in players]
                 deadline = time.monotonic() + self.room.time_per_question + 1
 
                 while time.monotonic() < deadline:
@@ -229,7 +221,7 @@ class ClashConsumer(AsyncJsonWebsocketConsumer):
                     state = await self._get_state()
                     if not state:
                         return
-                    if len(state.get('answered', {})) >= participant_count:
+                    if len(await sync_to_async(cache.get_many)(answer_keys)) >= len(players):
                         break
 
                 state = await self._get_state()
@@ -250,8 +242,8 @@ class ClashConsumer(AsyncJsonWebsocketConsumer):
             return
 
         state['current_question'] = idx
-        state['answered'] = {}
         state['question_start_time'] = time.time()
+        state['open'] = True
         await self._set_state(state)
 
         q = self.room.questions[idx]
@@ -270,10 +262,12 @@ class ClashConsumer(AsyncJsonWebsocketConsumer):
         if state.get('ended_question') == idx:
             return
         state['ended_question'] = idx
+        state['open'] = False  # close before revealing the answer
         await self._set_state(state)
 
         q = self.room.questions[idx]
-        scores = state.get('scores', {})
+        answers = await self._answers(await self._player_ids())
+        scores = self._totals(answers)
         ranking = await self._build_ranking(scores)
 
         await self.channel_layer.group_send(self.group_name, {
@@ -283,15 +277,19 @@ class ClashConsumer(AsyncJsonWebsocketConsumer):
             'explanation': q.get('explanation', ''),
             'top3': ranking[:3],
             'your_scores': scores,   # client uses own user_id to look up their score
+            'results': {             # and here, how they did on this question
+                user_id: {'correct': a['correct'], 'points': a['points']}
+                for user_id, given in answers.items() for a in given if a['q_idx'] == idx
+            },
         })
 
     async def _finish_game(self):
-        state = await self._get_state()
-        scores = state.get('scores', {}) if state else {}
+        answers = await self._answers(await self._player_ids())
+        scores = self._totals(answers)
         ranking = await self._build_ranking(scores)
 
         # Persist final scores
-        await self._save_final_scores(scores, ranking, state)
+        await self._save_final_scores(scores, ranking, answers)
 
         self.room.status = ClashRoom.FINISHED
         self.room.finished_at = timezone.now()
@@ -349,6 +347,37 @@ class ClashConsumer(AsyncJsonWebsocketConsumer):
     def _state_key(self):
         return f'clash_state_{self.room_code}'
 
+    def _answer_key(self, q_idx, user_id):
+        return f'clash_answer_{self.room.pk}_{q_idx}_{user_id}'
+
+    @sync_to_async
+    def _is_player(self) -> bool:
+        return ClashParticipant.objects.filter(room=self.room, user=self.user).exists()
+
+    async def _player_ids(self) -> list:
+        ids = await sync_to_async(list)(
+            ClashParticipant.objects.filter(room=self.room).values_list('user_id', flat=True)
+        )
+        return [str(user_id) for user_id in ids]
+
+    async def _answers(self, user_ids: list) -> dict:
+        """{user_id: [{q_idx, correct, points}]} for those who have answered."""
+        keys = {
+            self._answer_key(q_idx, user_id): (user_id, q_idx)
+            for user_id in user_ids
+            for q_idx in range(len(self.room.questions))
+        }
+        found = await sync_to_async(cache.get_many)(list(keys))
+        answers = {}
+        for key, (user_id, q_idx) in keys.items():
+            if key in found:
+                answers.setdefault(user_id, []).append({'q_idx': q_idx, **found[key]})
+        return answers
+
+    @staticmethod
+    def _totals(answers: dict) -> dict:
+        return {user_id: sum(a['points'] for a in given) for user_id, given in answers.items()}
+
     def _presence_key(self):
         return f'clash_presence_{self.room_code}'
 
@@ -356,10 +385,8 @@ class ClashConsumer(AsyncJsonWebsocketConsumer):
         state = {
             'status': 'active',
             'current_question': -1,
-            'answered': {},
-            'scores': {},
             'ended_question': -1,
-            'user_answers': {},   # {user_id: [{q_idx, correct, points}]}
+            'open': False,
         }
         await sync_to_async(cache.set)(self._state_key(), state, timeout=7200)
 
@@ -419,9 +446,8 @@ class ClashConsumer(AsyncJsonWebsocketConsumer):
             entry['rank'] = i + 1
         return ranking
 
-    async def _save_final_scores(self, scores: dict, ranking: list, state: dict = None):
+    async def _save_final_scores(self, scores: dict, ranking: list, answers: dict):
         rank_map = {e['user_id']: e['rank'] for e in ranking}
-        user_answers_map = (state or {}).get('user_answers', {})
         participants = await sync_to_async(list)(
             ClashParticipant.objects.filter(room=self.room)
         )
@@ -429,7 +455,7 @@ class ClashConsumer(AsyncJsonWebsocketConsumer):
             uid = str(p.user_id)
             p.score = scores.get(uid, 0)
             p.rank = rank_map.get(uid)
-            p.answers = user_answers_map.get(uid, [])
+            p.answers = answers.get(uid, [])
         await sync_to_async(
             ClashParticipant.objects.bulk_update
         )(participants, ['score', 'rank', 'answers'])
