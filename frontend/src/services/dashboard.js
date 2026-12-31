@@ -54,6 +54,11 @@ export const dashboardService = {
     return res.data;
   },
   
+  getAdminContactMessages: async (limit = 100) => {
+    const res = await djangoApi.get(`/dashboard/admin/contact-messages/?limit=${limit}`);
+    return res.data;
+  },
+
   getAdminUsageTrends: async (days = 14) => {
     const res = await djangoApi.get(`/dashboard/admin/usage-trends/?days=${days}`);
     return res.data;

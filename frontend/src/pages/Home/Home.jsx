@@ -83,19 +83,35 @@ const Home = ({ user }) => {
       .replace(/^["']|["']$/g, "")
       .trim() || null;
 
+    // The backend keeps every message for the admin dashboard. It also emails it
+    // unless Google Apps Script already has.
+    const sendToBackend = (alreadyEmailed) =>
+      djangoApi.post("/dashboard/contact/", { ...payload, already_emailed: alreadyEmailed });
+
     try {
       setIsSendingContact(true);
 
+      let emailed = false;
       if (gasUrl) {
-        const res = await fetch(gasUrl, {
-          method: "POST",
-          body: JSON.stringify(payload),
-          headers: { "Content-Type": "text/plain" },
-        });
-        const data = await res.json();
-        if (!res.ok || !data.success) throw new Error(data.error || "GAS error");
+        try {
+          const res = await fetch(gasUrl, {
+            method: "POST",
+            body: JSON.stringify(payload),
+            headers: { "Content-Type": "text/plain" },
+          });
+          const data = await res.json();
+          if (!res.ok || !data.success) throw new Error(data.error || "GAS error");
+          emailed = true;
+        } catch (err) {
+          console.error("Contact form GAS error:", err);
+        }
+      }
+
+      if (emailed) {
+        // Already delivered, so a failure to record it is not the sender's problem.
+        sendToBackend(true).catch((err) => console.error("Contact message not recorded:", err));
       } else {
-        await djangoApi.post("/dashboard/contact/", payload);
+        await sendToBackend(false);
       }
 
       setContactIsError(false);
@@ -103,17 +119,6 @@ const Home = ({ user }) => {
       form.reset();
     } catch (err) {
       console.error("Contact form error:", err);
-      if (gasUrl) {
-        try {
-          await djangoApi.post("/dashboard/contact/", payload);
-          setContactIsError(false);
-          setContactStatus("Thanks for reaching out. We will get back to you soon.");
-          form.reset();
-          return;
-        } catch (djangoErr) {
-          console.error("Django fallback error:", djangoErr);
-        }
-      }
       setContactIsError(true);
       setContactStatus("We could not send your message right now. Please try again.");
     } finally {
