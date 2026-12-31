@@ -3,7 +3,6 @@ import emailjs from "@emailjs/browser";
 const PUBLIC_KEY        = import.meta.env.VITE_EMAILJS_PUBLIC_KEY;
 const SERVICE_ID        = import.meta.env.VITE_EMAILJS_SERVICE_ID;
 const TEMPLATE_VERIFY   = import.meta.env.VITE_EMAILJS_TEMPLATE_VERIFY;
-const TEMPLATE_RESET    = import.meta.env.VITE_EMAILJS_TEMPLATE_RESET;
 const TEMPLATE_WELCOME  = import.meta.env.VITE_EMAILJS_TEMPLATE_WELCOME;
 
 /**
@@ -27,32 +26,6 @@ export const sendVerificationEmail = ({ toEmail, userName, verifyLink }) => {
       to_email:    toEmail,
       user_name:   userName,
       verify_link: verifyLink,
-    },
-    PUBLIC_KEY
-  );
-};
-
-/**
- * Send a password-reset link to an existing user.
- *
- * @param {object} params
- * @param {string} params.toEmail   - Recipient email address
- * @param {string} params.userName  - Display name or username
- * @param {string} params.resetLink - Full reset URL with uid+token
- */
-export const sendPasswordResetEmail = ({ toEmail, userName, resetLink }) => {
-  if (!PUBLIC_KEY || !SERVICE_ID || !TEMPLATE_RESET) {
-    console.warn("[emailService] EmailJS not configured — skipping password reset email.");
-    return Promise.resolve();
-  }
-
-  return emailjs.send(
-    SERVICE_ID,
-    TEMPLATE_RESET,
-    {
-      to_email:   toEmail,
-      user_name:  userName,
-      reset_link: resetLink,
     },
     PUBLIC_KEY
   );
