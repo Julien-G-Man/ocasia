@@ -231,7 +231,7 @@ No LLM. Data pulled from existing models. Rendered from an email template.
 ### Why It Matters
 Most users who stop using a product simply forget it exists. A well-crafted
 weekly email is the cheapest possible re-engagement mechanism.
-Your email system is already configured (SMTP, Resend, Brevo).
+Your email system is already configured (Brevo).
 
 ### Implementation Strategy
 

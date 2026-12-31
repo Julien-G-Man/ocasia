@@ -640,13 +640,7 @@ GET /api/dashboard/admin/users/?page=1&page_size=50
 
 ## Email Delivery (Contact & Newsletter)
 
-Contact form and newsletter subscriptions use the **multi-provider email system** (see [ACCOUNTS.md](./ACCOUNTS.md#email-delivery) for details).
-
-Providers are attempted in order:
-1. Brevo
-2. Resend
-3. Django SMTP
-4. Console (development)
+Contact form and newsletter emails from the backend go through Brevo (see [ACCOUNTS.md](./ACCOUNTS.md#email-delivery)).
 
 ---
 
