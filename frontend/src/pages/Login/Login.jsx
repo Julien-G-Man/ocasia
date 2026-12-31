@@ -70,7 +70,9 @@ const Login = () => {
       _redirectAfterAuth(response?.user?.is_admin);
     } catch (err) {
       // Normalise error message from various server response shapes
+      // authService throws the server's message as a string.
       const msg =
+        (typeof err === 'string' && err) ||
         err?.non_field_errors?.[0] ||
         err?.detail ||
         err?.message ||
