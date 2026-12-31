@@ -22,6 +22,18 @@ logger = logging.getLogger(__name__)
 User = get_user_model()
 
 
+def _free_username(email):
+    """The part before the @, numbered if someone already has it."""
+    max_length = User._meta.get_field('username').max_length
+    base = email.split('@')[0][:max_length]
+    username, number = base, 1
+    while User.objects.filter(username__iexact=username).exists():
+        number += 1
+        suffix = str(number)
+        username = base[:max_length - len(suffix)] + suffix
+    return username
+
+
 class GoogleAuthView(APIView):
     """
     POST /api/auth/google/ - Exchange Google ID token for app auth token.
@@ -69,11 +81,13 @@ class GoogleAuthView(APIView):
                     status=status.HTTP_400_BAD_REQUEST
                 )
 
+            email = email.lower()
+
             # Get or create user
             user, created = User.objects.get_or_create(
-                email=email.lower(),
+                email=email,
                 defaults={
-                    'username': email.split('@')[0], 
+                    'username': lambda: _free_username(email),
                     'is_email_verified': True, 
                     'profile_image': picture,
                 }

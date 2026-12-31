@@ -125,3 +125,23 @@ class EmailVerificationTests(APITestCase):
         self.assertEqual(send.call_args.kwargs["to_email"], "new@example.com")
         self.assertEqual(self.client.post("/api/auth/verify-email/", old_link).status_code, 400)
 
+
+@override_settings(SECURE_SSL_REDIRECT=False)
+@mock.patch.dict("os.environ", {"GOOGLE_OAUTH_CLIENT_ID": "client-id"})
+class GoogleAuthTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+
+    def google(self, email, sub="google-1", email_verified=True):
+        claims = {"email": email, "sub": sub, "email_verified": email_verified}
+        with mock.patch("apps.accounts.google_auth.id_token.verify_oauth2_token", return_value=claims):
+            return self.client.post("/api/auth/google/", {"token": "id-token"})
+
+    def test_taken_username_gets_a_number(self):
+        User.objects.create_user(email="ama@example.com", username="Ama", password="Old-password-123")
+
+        response = self.google("ama@gmail.example")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["user"]["username"], "ama2")
+
