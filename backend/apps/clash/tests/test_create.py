@@ -12,7 +12,7 @@ from apps.quiz.services import QuizGenerationError
 
 VIEWS = "apps.clash.views"
 QUESTION = {"question": "Q", "type": "mcq", "options": ["a", "b", "c", "d"], "answer": "A"}
-USER = SimpleNamespace(id=1, username="ama")
+USER = SimpleNamespace(id=1, pk=1, username="ama", is_authenticated=True)
 
 
 @patch(f"{VIEWS}._authenticate", new=AsyncMock(return_value=(USER, None)))

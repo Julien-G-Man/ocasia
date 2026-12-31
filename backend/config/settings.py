@@ -233,6 +233,12 @@ REST_FRAMEWORK = {
         "reset_email": "3/hour",
         "reset_confirm": "50/hour",
         "resend": "5/hour",
+        # AI cost limits, per user (apps/core/ai_limits.py)
+        "ai_generate": "20/hour",
+        "ai_chat": "60/hour",
+        "ai_explain": "60/hour",
+        "quiz_submit": "30/hour",
+        "tutor_guest": "100/day",  # per address, for signed-out visitors
         "contact": "10/hour",  # Contact form / newsletter - prevents email spam
     },
     # Return clean 401s instead of redirecting to login page
