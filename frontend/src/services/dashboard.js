@@ -95,6 +95,21 @@ export const dashboardService = {
     return res.data;
   },
 
+  getDeletedUsers: async () => {
+    const res = await djangoApi.get('/dashboard/admin/deleted-users/');
+    return res.data.users;
+  },
+
+  restoreUser: async (entryId) => {
+    const res = await djangoApi.post(`/dashboard/admin/deleted-users/${entryId}/restore/`);
+    return res.data;
+  },
+
+  purgeUser: async (entryId) => {
+    const res = await djangoApi.delete(`/dashboard/admin/deleted-users/${entryId}/`);
+    return res.data;
+  },
+
   // System Settings
   getSystemSettings: async () => {
     const res = await djangoApi.get('/dashboard/admin/settings/');

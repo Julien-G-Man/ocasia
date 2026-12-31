@@ -31,7 +31,9 @@ export default function AdminUsers() {
       .finally(() => setLoadingUsers(false));
   }, [isAuthenticated, getUserRole]);
 
-  const [pending, setPending] = useState(null); // the user awaiting confirmation
+  const [pending, setPending] = useState(null); // { user } or { entry }, awaiting confirmation
+  const [deleted, setDeleted] = useState([]);
+  const [restoreError, setRestoreError] = useState('');
   const [removing, setRemoving] = useState(false);
   const [removeError, setRemoveError] = useState('');
   const dialogRef = useRef(null);
@@ -45,12 +47,35 @@ export default function AdminUsers() {
     setRemoveError('');
   };
 
+  const loadDeleted = () => dashboardService.getDeletedUsers().then(setDeleted).catch(console.error);
+
+  useEffect(() => {
+    if (!isAuthenticated || getUserRole() !== 'admin') return;
+    loadDeleted();
+  }, [isAuthenticated, getUserRole]);
+
+  const handleRestore = async (entry) => {
+    setRestoreError('');
+    try {
+      await dashboardService.restoreUser(entry.id);
+      setUsers(await dashboardService.getAdminUsers());
+      await loadDeleted();
+    } catch (err) {
+      setRestoreError(getApiErrorMessage(err, 'Could not restore this account.'));
+    }
+  };
+
   const confirmRemove = async () => {
     setRemoving(true);
     setRemoveError('');
     try {
-      await dashboardService.removeUser(pending.id);
-      setUsers((prev) => prev.filter((u) => u.id !== pending.id));
+      if (pending.entry) {
+        await dashboardService.purgeUser(pending.entry.id);
+      } else {
+        await dashboardService.removeUser(pending.user.id);
+        setUsers((prev) => prev.filter((u) => u.id !== pending.user.id));
+      }
+      await loadDeleted();
       closeDialog();
     } catch (err) {
       setRemoveError(getApiErrorMessage(err, 'Could not remove this user.'));
@@ -119,7 +144,7 @@ export default function AdminUsers() {
                         </button>
                         <button
                           className="db-btn db-btn-danger db-btn-sm"
-                          onClick={() => setPending(u)}
+                          onClick={() => setPending({ user: u })}
                           title="Remove user account"
                         >
                           Remove
@@ -133,6 +158,49 @@ export default function AdminUsers() {
           </div>
         )}
 
+        {deleted.length > 0 && (
+          <>
+            <div className="db-page-header">
+              <h2>Deleted accounts</h2>
+              <p>Restore an account with its work, or delete the saved copy for good.</p>
+            </div>
+            {restoreError && <p role="alert" style={{ color: '#ef4444' }}>{restoreError}</p>}
+            <div className="db-table-wrap">
+              <table className="db-table">
+                <thead>
+                  <tr>
+                    <th>Username</th>
+                    <th>Email</th>
+                    <th>Deleted</th>
+                    <th>By</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {deleted.map((entry) => (
+                    <tr key={entry.id}>
+                      <td data-label="Username">{entry.username}</td>
+                      <td data-label="Email">{entry.email}</td>
+                      <td data-label="Deleted">{new Date(entry.deleted_at).toLocaleString()}</td>
+                      <td data-label="By">{entry.deleted_by}</td>
+                      <td data-label="Actions">
+                        <div style={{ display: 'flex', gap: 'var(--spacing-xs)' }}>
+                          <button className="db-btn db-btn-ghost db-btn-sm" onClick={() => handleRestore(entry)}>
+                            Restore
+                          </button>
+                          <button className="db-btn db-btn-danger db-btn-sm" onClick={() => setPending({ entry })}>
+                            Delete permanently
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+
         {pending && (
           <dialog
             ref={dialogRef}
@@ -140,10 +208,20 @@ export default function AdminUsers() {
             aria-labelledby="confirm-remove-title"
             onCancel={(e) => { e.preventDefault(); if (!removing) closeDialog(); }}
           >
-            <h2 id="confirm-remove-title">Remove {pending.username}?</h2>
+            <h2 id="confirm-remove-title">
+              {pending.entry
+                ? `Delete ${pending.entry.username} permanently?`
+                : `Remove ${pending.user.username}?`}
+            </h2>
             <p>
-              This permanently deletes the account for <strong>{pending.email}</strong>, with
-              their quizzes, flashcards and Clash history. It cannot be undone.
+              {pending.entry ? (
+                <>The saved copy of <strong>{pending.entry.email}</strong> is erased. It cannot be restored.</>
+              ) : (
+                <>
+                  <strong>{pending.user.email}</strong> is signed out and their account and work are
+                  removed. You can restore it from Deleted accounts.
+                </>
+              )}
             </p>
             {removeError && <p className="db-confirm-error" role="alert">{removeError}</p>}
             <div className="db-confirm-actions">
@@ -151,7 +229,7 @@ export default function AdminUsers() {
                 Cancel
               </button>
               <button className="db-btn db-btn-danger db-btn-sm" onClick={confirmRemove} disabled={removing}>
-                {removing ? 'Removing…' : 'Remove user'}
+                {removing ? 'Working…' : pending.entry ? 'Delete permanently' : 'Remove user'}
               </button>
             </div>
           </dialog>
