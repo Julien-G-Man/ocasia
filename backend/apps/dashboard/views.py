@@ -16,7 +16,8 @@ from apps.quiz.models import QuizSession
 from apps.tutor.models import TutorSession, TutorMessage
 from apps.accounts.serializers import user_to_dict
 from apps.accounts.services import EmailDeliveryError
-from .models import QuizExperienceRating, AnonymousUsageEvent, AIResponseLatency, ContactMessage
+from .models import QuizExperienceRating, AnonymousUsageEvent, AIResponseLatency, ContactMessage, DeletedUser
+from .user_archive import RestoreError, archive_and_delete, restore
 from .serializers import ContactFormSerializer, NewsletterSerializer, QuizFeedbackSerializer
 from .services import send_contact_emails, send_newsletter_emails
 from .helpers import _calculate_streak, _tokens_from_chars, _safe_char_sum, _collect_admin_activity, _cost_from_tokens
@@ -701,11 +702,45 @@ class AdminUserDeleteView(APIView):
             logger.warning("AUDIT: Admin %s deleted user %s (%s) at %s", 
                           request.user.email, target.id, target.email, timezone.now())
             
-            target.delete()
+            archive_and_delete(target, deleted_by=request.user.email)
             cache.delete('admin:stats')  # or the overview keeps counting them
             return Response({'detail': f'User {target.username} removed.'})
         except User.DoesNotExist:
             return Response({'detail': 'User not found.'}, status=404)
+
+
+class AdminDeletedUserListView(APIView):
+    """GET /api/dashboard/admin/deleted-users/"""
+    permission_classes = [IsAuthenticated, IsAdminUser]
+
+    def get(self, request):
+        fields = ('id', 'email', 'username', 'deleted_by', 'deleted_at')
+        return Response({'users': list(DeletedUser.objects.values(*fields)[:200])})
+
+
+class AdminDeletedUserView(APIView):
+    """POST .../<id>/restore/ brings the account back; DELETE .../<id>/ erases it for good."""
+    permission_classes = [IsAuthenticated, IsAdminUser]
+
+    def post(self, request, entry_id):
+        entry = DeletedUser.objects.filter(pk=entry_id).first()
+        if entry is None:
+            return Response({'detail': 'Deleted account not found.'}, status=404)
+        try:
+            restore(entry)
+        except RestoreError as exc:
+            return Response({'detail': str(exc)}, status=409)
+        cache.delete('admin:stats')
+        logger.warning("AUDIT: Admin %s restored user %s", request.user.email, entry.email)
+        return Response({'detail': f'User {entry.username} restored.'})
+
+    def delete(self, request, entry_id):
+        entry = DeletedUser.objects.filter(pk=entry_id).first()
+        if entry is None:
+            return Response({'detail': 'Deleted account not found.'}, status=404)
+        logger.warning("AUDIT: Admin %s permanently deleted user %s", request.user.email, entry.user_id)
+        entry.delete()
+        return Response({'detail': 'Account permanently deleted.'})
 
 
 class ContactMessageView(APIView):
