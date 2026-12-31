@@ -13,16 +13,16 @@ from rest_framework import status
 from rest_framework.authtoken.models import Token
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
-from rest_framework.views import APIView
 
 from .serializers import user_to_dict
-from .views import AuthThrottle
+from .throttles import GoogleThrottle, client_ip
+from .views import ThrottledAPIView
 
 logger = logging.getLogger(__name__)
 User = get_user_model()
 
 
-class GoogleAuthView(APIView):
+class GoogleAuthView(ThrottledAPIView):
     """
     POST /api/auth/google/ - Exchange Google ID token for app auth token.
 
@@ -30,7 +30,7 @@ class GoogleAuthView(APIView):
     backend verifies it, creates/updates user, returns app auth token.
     """
     permission_classes = [AllowAny]
-    throttle_classes = [AuthThrottle]
+    throttle_classes = [GoogleThrottle]
 
     def post(self, request):
         google_token = request.data.get('token')
@@ -90,7 +90,7 @@ class GoogleAuthView(APIView):
 
             # Update login tracking
             user.last_login = timezone.now()
-            user.last_login_ip = self._get_client_ip(request)
+            user.last_login_ip = client_ip(request)
             user.save(update_fields=['last_login', 'last_login_ip'])
 
             # Create or get auth token
@@ -132,10 +132,3 @@ class GoogleAuthView(APIView):
                 {'detail': 'Google authentication failed. Please try again.'},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
-
-    def _get_client_ip(self, request):
-        """Extract the real client IP, handling proxies."""
-        x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
-        if x_forwarded_for:
-            return x_forwarded_for.split(',')[0].strip()
-        return request.META.get('REMOTE_ADDR')

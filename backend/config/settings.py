@@ -215,13 +215,22 @@ REST_FRAMEWORK = {
         "rest_framework.permissions.IsAuthenticated",
     ],
     "DEFAULT_THROTTLE_CLASSES": [
-        "rest_framework.throttling.AnonRateThrottle",
-        "rest_framework.throttling.UserRateThrottle"
+        "apps.accounts.throttles.AnonThrottle",
+        "apps.accounts.throttles.UserThrottle"
     ],
     "DEFAULT_THROTTLE_RATES": {
         "anon": "100/hour",
         "user": "1000/hour",
-        "auth": "5/hour",    # Auth endpoints (signup, login, verify) - strict
+        # Sign-in limits (apps/accounts/throttles.py). Per-IP ones are high for shared campus Wi-Fi.
+        "signup": "200/hour",
+        "google": "300/hour",
+        "login_ip": "300/hour",
+        "login_account_ip": "10/hour",
+        "login_account": "50/hour",
+        "reset_ip": "50/hour",
+        "reset_email": "3/hour",
+        "reset_confirm": "50/hour",
+        "resend": "5/hour",
         "contact": "10/hour",  # Contact form / newsletter - prevents email spam
     },
     # Return clean 401s instead of redirecting to login page

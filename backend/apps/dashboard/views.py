@@ -7,6 +7,7 @@ from django.db.models import Value, TextField
 from django.db.models.functions import TruncDate, Length, Cast, Coalesce
 from rest_framework.permissions import IsAuthenticated, AllowAny, BasePermission
 from rest_framework.throttling import SimpleRateThrottle
+from apps.accounts.throttles import ClientIPMixin
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework import status
@@ -31,7 +32,7 @@ class IsAdminUser(BasePermission):
         return request.user and request.user.is_authenticated and getattr(request.user, 'is_admin', False)
 
 
-class ContactThrottle(SimpleRateThrottle):
+class ContactThrottle(ClientIPMixin, SimpleRateThrottle):
     """10 contact/newsletter submissions per hour per IP."""
     scope = 'contact'
 
