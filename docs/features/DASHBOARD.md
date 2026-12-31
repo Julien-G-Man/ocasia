@@ -638,6 +638,12 @@ GET /api/dashboard/admin/users/?page=1&page_size=50
 
 ---
 
+## Removing and Restoring Users
+
+Removing a user deletes the account but first saves a copy (`DeletedUser`) with everything the delete takes with it. **Deleted accounts** on the Users page can restore it (the user signs in again) or delete the copy permanently. Use permanent delete when a user asks for their data to be erased. Deleting through Django admin saves no copy.
+
+---
+
 ## Contact Messages
 
 Every contact form submission is stored and listed at `/admin-dashboard/messages` (`GET /api/dashboard/admin/contact-messages/`, admin only). The browser sends the email through Google Apps Script and posts the message with `already_emailed: true`. If Apps Script fails or is not configured, the backend emails it through Brevo.

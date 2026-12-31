@@ -266,3 +266,19 @@
     gap: 8px;
   }
 }
+
+/* Our own confirmation dialog */
+.db-confirm {
+  margin: auto;
+  width: min(420px, calc(100vw - 32px));
+  padding: 24px;
+  border: 1px solid var(--border, rgba(128, 128, 128, 0.3));
+  border-radius: 12px;
+  background: var(--surface, #fff);
+  color: var(--text-primary, #111);
+}
+.db-confirm::backdrop { background: rgba(0, 0, 0, 0.55); }
+.db-confirm h2 { margin: 0 0 12px; font-size: 1.2rem; }
+.db-confirm p { margin: 0 0 16px; color: var(--text-secondary, #555); overflow-wrap: anywhere; }
+.db-confirm .db-confirm-error { color: #ef4444; }
+.db-confirm-actions { display: flex; justify-content: flex-end; gap: 8px; }

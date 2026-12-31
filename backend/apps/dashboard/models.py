@@ -109,4 +109,18 @@ class ContactMessage(models.Model):
         ordering = ["-created_at"]
 
 
-__all__ = ["SystemSettings", "QuizExperienceRating", "AnonymousUsageEvent", "AIResponseLatency", "ContactMessage"]
+class DeletedUser(models.Model):
+    """An account an admin removed, with everything needed to bring it back."""
+
+    user_id = models.PositiveBigIntegerField()
+    email = models.EmailField(max_length=254)
+    username = models.CharField(max_length=50)
+    deleted_by = models.EmailField(max_length=254)
+    deleted_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    data = models.JSONField()  # holds the password hash: never return it from the API
+
+    class Meta:
+        ordering = ["-deleted_at"]
+
+
+__all__ = ["DeletedUser", "SystemSettings", "QuizExperienceRating", "AnonymousUsageEvent", "AIResponseLatency", "ContactMessage"]
