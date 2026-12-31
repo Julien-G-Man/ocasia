@@ -128,15 +128,6 @@ class ClashConsumer(AsyncJsonWebsocketConsumer):
     # ─────────────────────────── Client message handlers ───────────────────────────
 
     async def handle_start_game(self):
-        # Re-fetch to get fresh status
-        self.room = await sync_to_async(
-            ClashRoom.objects.get
-        )(pk=self.room.pk)
-
-        if self.room.status != ClashRoom.WAITING:
-            await self.send_json({'type': 'error', 'message': 'Game already started.'})
-            return
-
         is_host = await sync_to_async(
             ClashParticipant.objects.filter(
                 room=self.room, user=self.user, is_host=True
@@ -146,10 +137,14 @@ class ClashConsumer(AsyncJsonWebsocketConsumer):
             await self.send_json({'type': 'error', 'message': 'Only the host can start the Clash.'})
             return
 
-        # Mark active
-        self.room.status = ClashRoom.ACTIVE
-        self.room.started_at = timezone.now()
-        await sync_to_async(self.room.save)()
+        # Flip WAITING -> ACTIVE in one query, so only one request can start the game.
+        # A repeated start does nothing.
+        started = await sync_to_async(
+            ClashRoom.objects.filter(pk=self.room.pk, status=ClashRoom.WAITING).update
+        )(status=ClashRoom.ACTIVE, started_at=timezone.now())
+        if not started:
+            return
+        self.room = await sync_to_async(ClashRoom.objects.get)(pk=self.room.pk)
 
         await self._init_game_state()
 

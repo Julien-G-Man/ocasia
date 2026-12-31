@@ -1,7 +1,7 @@
 """Answering and scoring in a live Clash."""
 
 import asyncio
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 from django.core.cache import cache
 from django.test import TestCase, override_settings
@@ -103,4 +103,17 @@ class GameTests(TestCase):
         self.assertEqual(results().status_code, 400)
         ClashRoom.objects.filter(pk=self.room.pk).update(status=ClashRoom.FINISHED)
         self.assertEqual(results().status_code, 200)
+
+    async def test_starting_twice_runs_one_game(self):
+        await ClashRoom.objects.filter(pk=self.room.pk).aupdate(status=ClashRoom.WAITING)
+        await ClashParticipant.objects.filter(room=self.room, user=self.users[0]).aupdate(is_host=True)
+        taps = [self.consumer(self.users[0]) for _ in range(2)]
+
+        with patch.object(ClashConsumer, "_game_loop", new_callable=AsyncMock) as game_loop:
+            await asyncio.gather(*(tap.handle_start_game() for tap in taps))
+            await taps[0].handle_start_game()
+
+        game_loop.assert_called_once()
+        for tap in taps:
+            tap.send_json.assert_not_awaited()
 
