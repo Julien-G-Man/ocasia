@@ -13,7 +13,7 @@ The backend creates the token **and** emails the link. The browser never receive
 - Never return or log the uid/token or the link.
 - Reset tokens use their own generator (`password_reset_tokens` in `apps/accounts/services.py`), so email verification tokens are rejected.
 - A token works once (the password hash changes) and expires after `PASSWORD_RESET_TIMEOUT` (Django default: 3 days).
-- Both endpoints are throttled at 5 requests/hour.
+- Requests are limited to 3 per email and 50 per address per hour; confirms to 50 per address.
 
 ## Configuration (backend)
 

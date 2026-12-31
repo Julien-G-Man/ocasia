@@ -132,7 +132,7 @@ and retrieves the top passages from pgvector.
 #### 1. Email/Username + Password
 - Backend: Custom `EmailOrUsernameBackend` accepts either identifier
 - Endpoints: `POST /api/auth/signup/`, `POST /api/auth/login/`
-- Rate limited: 5 attempts per hour per IP
+- Rate limited per account and per address (see ACCOUNTS.md)
 
 #### 2. Google OAuth 2.0
 - **Custom implementation** (no django-allauth dependency)

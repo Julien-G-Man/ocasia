@@ -165,7 +165,7 @@ Django:
 1. **Client ID validation:** Only tokens signed for configured `GOOGLE_OAUTH_CLIENT_ID` are accepted
 2. **Email verification:** Google OAuth users are auto-verified (`is_email_verified=True`) since Google confirms email ownership
 3. **Token rotation:** Same token rotation policy as password login (old tokens deleted, new token issued)
-4. **Rate limiting:** `AuthThrottle` applied — same 5/hour per IP as traditional login
+4. **Rate limiting:** `GoogleThrottle`, 300/hour per address
 5. **User matching:** Users matched by email (case-insensitive); duplicate signup prevented
 6. **Profile data:** Only email, name, and profile picture extracted from Google token
 
@@ -190,27 +190,21 @@ GOOGLE_OAUTH_CLIENT_SECRET=your-client-secret  # Not currently used in token-exc
 
 ### Rate Limiting (Brute Force Protection)
 
-The following endpoints are rate-limited to **5 requests per hour per IP address** (`AuthThrottle`, scope `"auth"`):
+| Endpoint | Limit per hour |
+|---|---|
+| Login | 10 per account and address, 50 per account, 300 per address |
+| Signup | 200 per address |
+| Google sign-in | 300 per address |
+| Password reset request | 3 per email, 50 per address |
+| Password reset confirm | 50 per address |
+| Resend verification | 5 per user |
 
-- `POST /api/auth/signup/`
-- `POST /api/auth/login/`
-- `POST /api/auth/google/`
-- `POST /api/auth/verify-email/`
-- `POST /api/auth/resend-verification/`
+Per-address limits are high because a campus can share one address. The address is Cloudflare's `CF-Connecting-IP` (Render), never `X-Forwarded-For`. Classes are in `backend/apps/accounts/throttles.py`, rates in `settings.py`. Over the limit returns HTTP 429 with a message saying when to retry.
 
 The following public endpoints are rate-limited to **10 requests per hour per IP address** (`ContactThrottle`, scope `"contact"`):
 
 - `POST /api/dashboard/contact/`
 - `POST /api/dashboard/newsletter/`
-
-**Configuration:**
-```python
-REST_FRAMEWORK = {
-    'DEFAULT_THROTTLE_RATES': {
-        'auth': '5/hour',
-    }
-}
-```
 
 **Response on limit exceeded:** HTTP 429 Too Many Requests with `Retry-After` header.
 

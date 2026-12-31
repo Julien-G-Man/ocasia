@@ -79,7 +79,7 @@ Create a new user account.
 The frontend uses `verification.uid` and `verification.token` to send the verification email via EmailJS.
 
 **Security:**
-- Rate-limited to 5 requests per hour per IP address.
+- Rate-limited; see the rate limit table below.
 - Password complexity is enforced.
 - Verification email is sent by EmailJS on the frontend (non-fatal if delivery fails).
 
@@ -119,7 +119,7 @@ Or with username:
 ```
 
 **Security:**
-- Rate-limited to 5 requests per hour per IP address.
+- Rate-limited; see the rate limit table below.
 - Old tokens are invalidated on each login (token rotation).
 
 ---
@@ -145,7 +145,7 @@ Verify user email with a token sent in verification email.
 ```
 
 **Security:**
-- Rate-limited to 5 requests per hour per IP address.
+- Rate-limited; see the rate limit table below.
 
 ---
 
@@ -168,7 +168,7 @@ Resend the verification email.
 ```
 
 **Security:**
-- Rate-limited to 5 requests per hour per IP address.
+- Rate-limited; see the rate limit table below.
 
 ---
 
@@ -355,21 +355,16 @@ The following endpoints are protected by aggressive rate limiting:
 - `POST /api/auth/verify-email/`
 - `POST /api/auth/resend-verification/`
 
-**Limit:** 5 requests per hour per IP address.
+| Endpoint | Limit per hour |
+|---|---|
+| Login | 10 per account and address, 50 per account, 300 per address |
+| Signup | 200 per address |
+| Google sign-in | 300 per address |
+| Password reset request | 3 per email, 50 per address |
+| Password reset confirm | 50 per address |
+| Resend verification | 5 per user |
 
-**Behavior:**
-- 6th request within the hour returns HTTP 429 Too Many Requests.
-- Includes `Retry-After` header indicating seconds until next request is allowed.
-
-**Configuration:**
-```python
-# settings.py
-REST_FRAMEWORK = {
-    'DEFAULT_THROTTLE_RATES': {
-        'auth': '5/hour',
-    }
-}
-```
+Per-address limits are high because a campus can share one address. The address is Cloudflare's `CF-Connecting-IP` (Render), never `X-Forwarded-For`. Classes are in `backend/apps/accounts/throttles.py`, rates in `settings.py`. Over the limit returns HTTP 429 with a message saying when to retry.
 
 ---
 
@@ -465,7 +460,7 @@ class User(AbstractUser):
 
 | Vulnerability | Mitigation |
 |---|---|
-| Brute Force Attacks | Rate limiting (5/hour on auth endpoints) |
+| Brute Force Attacks | Per-account and per-address rate limits |
 | Token Reuse | Token invalidation on each login |
 | Weak Passwords | Password complexity enforcement (8+ chars, uppercase, lowercase, digit, special) |
 | Credential Stuffing | Rate limiting + email verification |
