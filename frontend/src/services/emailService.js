@@ -31,16 +31,16 @@ export const sendWelcomeEmail = ({ toEmail, userName }) => {
 };
 
 /**
- * Email a contact form message to us. The recipient is fixed in the EmailJS
- * template, so the public key can't be used to send this to anyone else.
+ * Send the visitor a receipt for their contact form message. The message itself
+ * is stored by the backend and shown on the admin dashboard.
  * Rejects if it could not be sent, so the caller can try another way.
  *
- * @param {object} message - { name, email, title, message }
+ * @param {object} message - { name, email, title }
  */
-export const sendContactEmail = ({ name, email, title, message }) => {
+export const sendContactEmail = ({ name, email, title }) => {
   if (!PUBLIC_KEY || !SERVICE_ID || !TEMPLATE_CONTACT) {
     return Promise.reject(new Error("EmailJS contact template not configured"));
   }
 
-  return emailjs.send(SERVICE_ID, TEMPLATE_CONTACT, { name, email, title, message }, PUBLIC_KEY);
+  return emailjs.send(SERVICE_ID, TEMPLATE_CONTACT, { name, email, title }, PUBLIC_KEY);
 };

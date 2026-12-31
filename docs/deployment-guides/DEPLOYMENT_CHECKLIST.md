@@ -14,7 +14,7 @@ Use this before every production deploy.
   - `VITE_EMAILJS_PUBLIC_KEY`, `VITE_EMAILJS_SERVICE_ID` set in frontend env
   - `VITE_EMAILJS_TEMPLATE_WELCOME` points to a live template
   - Welcome template has `{{to_email}}` set as the "To Email" field in EmailJS dashboard
-  - `VITE_EMAILJS_TEMPLATE_CONTACT` points to the contact template, whose "To Email" is your own inbox as a fixed address
+  - `VITE_EMAILJS_TEMPLATE_CONTACT` points to the contact receipt template: "To Email" is `{{email}}`, "Bcc" is your own inbox
   - The free plan allows 2 templates and 200 emails a month, shared by both. A contact message falls back to Apps Script, then to Brevo
 - **Clash (WebSocket / multiplayer):**
   - `REDIS_URL` set to a standard Redis protocol URL: `rediss://default:<token>@<host>.upstash.io:6379` (Upstash) or equivalent. **Without this, WebSockets fall back to `InMemoryChannelLayer` which does not support multiple workers.**

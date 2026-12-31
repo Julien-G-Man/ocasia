@@ -1,13 +1,212 @@
+<!DOCTYPE html>
 <!--
-  EmailJS contact template. Dashboard settings:
-    To Email: your own inbox, typed in as an address (never a {{variable}})
-    Reply To: {{email}}
-    Subject:  Ocasia contact: {{title}}
+  EmailJS contact template: the receipt sent to whoever used the contact form.
+  Dashboard settings:
+    To Email: {{email}}
+    Bcc:      your own inbox, so you hear about each message
+    Reply To: your own inbox
+    Subject:  We received your message - Ocasia
+  Leave {{message}} out. Anyone can call this template with any address, so the
+  less of their own text it carries, the less use it is for spam.
 -->
-<div style="max-width:600px;margin:0 auto;padding:24px;font-family:Arial,Helvetica,sans-serif;color:#000;">
-  <h2 style="font-size:20px;margin:0 0 16px;border-bottom:4px solid #2563EB;padding-bottom:12px;">New contact message</h2>
-  <p style="font-size:15px;line-height:1.6;margin:0 0 4px;"><strong>Subject:</strong> {{title}}</p>
-  <p style="font-size:15px;line-height:1.6;margin:0 0 4px;"><strong>Name:</strong> {{name}}</p>
-  <p style="font-size:15px;line-height:1.6;margin:0 0 16px;"><strong>Email:</strong> {{email}}</p>
-  <div style="background:#f2f2f2;padding:12px;font-size:15px;line-height:1.6;white-space:pre-wrap;">{{message}}</div>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>We received your message</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+  body {
+    margin: 0;
+    padding: 0;
+    background: #f4f4f4;
+    font-family: 'Roboto', Arial, Helvetica, sans-serif;
+    color: #000;
+  }
+  .container {
+    max-width: 600px;
+    margin: 0 auto;
+    padding: 24px;
+  }
+  .header {
+    text-align: center;
+    background: #2563EB;
+    border-radius: 8px 8px 0 0;
+    padding: 28px 24px;
+    margin-bottom: 0;
+  }
+  .header img {
+    max-width: 220px;
+  }
+  .divider {
+    height: 4px;
+    background: #2563EB;
+    margin: 24px 0;
+  }
+  .content h1 {
+    font-size: 22px;
+    font-weight: 700;
+    margin-bottom: 16px;
+  }
+  .content p {
+    font-size: 15px;
+    line-height: 1.6;
+    margin-bottom: 16px;
+    color: #222;
+  }
+  /* ── Dual CTA ── */
+  .cta-row {
+    margin: 32px 0;
+  }
+  .cta-row td {
+    padding: 0 6px;
+  }
+  .cta-row a.btn-primary {
+    background-color: #2563EB;
+    color: #fff;
+    text-decoration: none;
+    padding: 13px 20px;
+    font-size: 15px;
+    font-weight: 700;
+    border-radius: 4px;
+    display: block;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .cta-row a.btn-secondary {
+    background-color: #fff;
+    color: #2563EB;
+    text-decoration: none;
+    padding: 11px 20px;
+    font-size: 15px;
+    font-weight: 700;
+    border-radius: 4px;
+    border: 2px solid #2563EB;
+    display: block;
+    text-align: center;
+    white-space: nowrap;
+  }
+  /* ── Features section ── */
+  .features {
+    margin: 28px 0 8px;
+    border-top: 1px solid #e0e0e0;
+    padding-top: 24px;
+  }
+  .features p.label {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #888;
+    margin: 0 0 20px;
+  }
+  .feature-card {
+    background: #fff;
+    border-left: 4px solid #2563EB;
+    border-radius: 0 6px 6px 0;
+    padding: 16px 18px;
+    margin-bottom: 14px;
+  }
+  .feature-card p.feature-title {
+    font-size: 15px;
+    font-weight: 700;
+    margin: 0 0 6px;
+    color: #000;
+  }
+  .feature-card p.feature-desc {
+    font-size: 13px;
+    line-height: 1.6;
+    margin: 0 0 10px;
+    color: #444;
+  }
+  .feature-card a.try-link {
+    font-size: 13px;
+    font-weight: 700;
+    color: #2563EB;
+    text-decoration: none;
+    border-bottom: 2px solid #2563EB;
+    padding-bottom: 1px;
+  }
+  /* ── Footer ── */
+  .footer {
+    font-size: 12px;
+    color: #555;
+    text-align: center;
+    margin-top: 24px;
+  }
+  .socials {
+    margin: 16px 0;
+  }
+  .socials a {
+    margin: 0 6px;
+    display: inline-block;
+  }
+  .socials img {
+    width: 20px;
+    height: 20px;
+    border: 0;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Logo — white logo on blue header -->
+  <div class="header">
+    <img src="https://staticassets.netlify.app/public/logos/ocasia-white.png" alt="Ocasia">
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- Body -->
+  <div class="content">
+    <h1>Message received</h1>
+    <p>Hi {{name}},</p>
+    <p>
+      Thanks for contacting <strong>Ocasia</strong>. We received your message about
+      &#8220;<strong>{{title}}</strong>&#8221; and will get back to you as soon as possible.
+    </p>
+    <p>We typically respond within 24&#8211;48 hours.</p>
+
+    <table class="cta-row" width="100%" cellpadding="0" cellspacing="0">
+      <tr>
+        <td><a href="https://ocasia.live" class="btn-primary">Visit Ocasia</a></td>
+      </tr>
+    </table>
+
+    <p>
+      If you did not send this message, you can safely ignore this email.<br><br>
+      <strong>The Ocasia Team</strong>
+    </p>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- Footer -->
+  <div class="footer">
+    <div class="socials">
+      <a href="https://x.com/lamla_io" target="_blank">
+        <img src="https://staticassets.netlify.app/public/icons/social/twitter.png" alt="X">
+      </a>
+      <a href="https://www.facebook.com/share/16pmyhCiUM/" target="_blank">
+        <img src="https://staticassets.netlify.app/public/icons/social/facebook.png" alt="Facebook">
+      </a>
+      <a href="https://linkedin.com/company/lamla-ai" target="_blank">
+        <img src="https://staticassets.netlify.app/public/icons/social/linkedin.png" alt="LinkedIn">
+      </a>
+      <a href="https://instagram.com/lamla.io" target="_blank">
+        <img src="https://staticassets.netlify.app/public/icons/social/instagram.png" alt="Instagram">
+      </a>
+      <a href="mailto:lamlaaiteam@gmail.com">
+        <img src="https://staticassets.netlify.app/public/icons/social/gmail.png" alt="Email">
+      </a>
+    </div>
+    <div>
+      Study smarter, Perform better.<br><br>
+      © 2026 Ocasia. All Rights Reserved.
+    </div>
+  </div>
+
 </div>
+</body>
+</html>
