@@ -6,8 +6,8 @@ from rest_framework import status
 from rest_framework.authtoken.models import Token
 from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.exceptions import Throttled
 from rest_framework.response import Response
-from rest_framework.throttling import SimpleRateThrottle
 from rest_framework.views import APIView
 
 from .models import User
@@ -22,21 +22,29 @@ from .serializers import (
     ConfirmPasswordResetSerializer,
     user_to_dict,
 )
+from .throttles import (
+    LoginAccountIPThrottle,
+    LoginAccountThrottle,
+    LoginIPThrottle,
+    ResendThrottle,
+    ResetConfirmThrottle,
+    ResetEmailThrottle,
+    ResetIPThrottle,
+    SignupThrottle,
+    client_ip,
+)
 from .services import EmailDeliveryError, send_password_reset_email, send_verification_email
 
 logger = logging.getLogger(__name__)
 
 
-# Rate limiting for authentication endpoints
-class AuthThrottle(SimpleRateThrottle):
-    """Allow 5 auth attempts per hour per IP address."""
-    scope = "auth"
-    
-    def get_cache_key(self, request, view):
-        # Rate limit per IP address for public endpoints (no user context)
-        if request.user and request.user.is_authenticated:
-            return f"auth_{request.user.id}"
-        return f"auth_{self.get_ident(request)}"
+class ThrottledAPIView(APIView):
+    def check_throttles(self, request):
+        # Stop at the first limit hit, so a blocked caller cannot also use up an account's allowance.
+        for throttle in self.get_throttles():
+            if not throttle.allow_request(request, self):
+                minutes = int((throttle.wait() or 0) // 60) + 1
+                raise Throttled(detail=f"Too many attempts. Please try again in {minutes} minute(s).")
 
 
 def _deliver(send, user):
@@ -53,10 +61,10 @@ def _send_in_background(send, user):
     threading.Thread(target=_deliver, args=(send, user), daemon=True).start()
 
 
-class SignupView(APIView):
+class SignupView(ThrottledAPIView):
     """POST /api/auth/signup/ - public, creates user, returns token + user, emails a verification link."""
     permission_classes = [AllowAny]
-    throttle_classes = [AuthThrottle]
+    throttle_classes = [SignupThrottle]
 
     def post(self, request):
         serializer = SignupSerializer(data=request.data)
@@ -81,10 +89,10 @@ class SignupView(APIView):
             )
 
 
-class LoginView(APIView):
+class LoginView(ThrottledAPIView):
     """POST /api/auth/login/ - public, returns token + user (including is_email_verified)."""
     permission_classes = [AllowAny]
-    throttle_classes = [AuthThrottle]
+    throttle_classes = [LoginIPThrottle, LoginAccountIPThrottle, LoginAccountThrottle]
 
     def post(self, request):
         serializer = LoginSerializer(data=request.data, context={"request": request})
@@ -97,7 +105,7 @@ class LoginView(APIView):
         user = serializer.validated_data["user"]
         
         user.last_login = timezone.now()
-        user.last_login_ip = _get_client_ip(request)
+        user.last_login_ip = client_ip(request)
         user.save(update_fields=["last_login", "last_login_ip"])
 
         # Invalidate old tokens and create new one (security: prevent token reuse)
@@ -151,13 +159,13 @@ class VerifyEmailView(APIView):
         )
 
 
-class ResendVerificationEmailView(APIView):
+class ResendVerificationEmailView(ThrottledAPIView):
     """
     POST /api/auth/resend-verification/
     Authenticated - lets unverified users request a new verification email.
     """
     permission_classes = [IsAuthenticated]
-    throttle_classes = [AuthThrottle]
+    throttle_classes = [ResendThrottle]
 
     def post(self, request):
         serializer = ResendVerificationSerializer(data={}, context={"request": request})
@@ -316,14 +324,14 @@ class UploadProfileImageView(APIView):
         return f"{settings.MEDIA_URL}{path}"
 
 
-class RequestPasswordResetView(APIView):
+class RequestPasswordResetView(ThrottledAPIView):
     """
     POST /api/auth/request-password-reset/
     Public. Accepts an email and emails a reset link if an account exists.
     The response is the same either way and never carries the uid or token.
     """
     permission_classes = [AllowAny]
-    throttle_classes = [AuthThrottle]
+    throttle_classes = [ResetIPThrottle, ResetEmailThrottle]
 
     def post(self, request):
         serializer = RequestPasswordResetSerializer(data=request.data)
@@ -338,13 +346,13 @@ class RequestPasswordResetView(APIView):
         )
 
 
-class ConfirmPasswordResetView(APIView):
+class ConfirmPasswordResetView(ThrottledAPIView):
     """
     POST /api/auth/confirm-password-reset/
     Public. Validates uid + token, sets new password, invalidates existing auth tokens.
     """
     permission_classes = [AllowAny]
-    throttle_classes = [AuthThrottle]
+    throttle_classes = [ResetConfirmThrottle]
 
     def post(self, request):
         serializer = ConfirmPasswordResetSerializer(data=request.data)
@@ -364,14 +372,6 @@ class ConfirmPasswordResetView(APIView):
             {"detail": "Password reset successfully. Please log in with your new password."},
             status=status.HTTP_200_OK,
         )
-
-
-def _get_client_ip(request) -> str | None:
-    """Extract the real client IP, handling proxies."""
-    x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
-    if x_forwarded_for:
-        return x_forwarded_for.split(",")[0].strip()
-    return request.META.get("REMOTE_ADDR")
 
 
 class DebugUsers(APIView):

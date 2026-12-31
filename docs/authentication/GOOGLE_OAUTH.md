@@ -306,7 +306,7 @@ echo "GOOGLE_OAUTH_CLIENT_ID=your-client-id" >> backend/.env
 ### Rate Limiting
 
 Google auth endpoint shares rate limits with traditional auth:
-- **5 requests per hour per IP**
+- **300 requests per hour per address** (a campus can share one)
 - Prevents OAuth token enumeration attacks
 - HTTP 429 returned on limit exceeded
 
@@ -348,7 +348,7 @@ Only the following data extracted from Google token:
 
 **Authentication:** None (public endpoint)
 
-**Rate Limit:** 5 requests/hour per IP
+**Rate Limit:** 300 requests/hour per address
 
 **Request Body:**
 ```json
