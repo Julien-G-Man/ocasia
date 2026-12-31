@@ -377,14 +377,15 @@ REST_FRAMEWORK = {
 
 ### Auth Emails (Verification & Password Reset)
 
-Auth emails are sent by **EmailJS on the frontend** — the backend generates the token and returns it in the API response; the browser calls EmailJS directly.
+Password reset emails are sent by the backend; see [PASSWORD_RESET.md](../authentication/PASSWORD_RESET.md). The rest of this section covers verification emails.
+
+Verification emails are sent by **EmailJS on the frontend** — the backend generates the token and returns it in the API response; the browser calls EmailJS directly.
 
 **Required frontend env vars:**
 ```bash
 REACT_APP_EMAILJS_PUBLIC_KEY=
 REACT_APP_EMAILJS_SERVICE_ID=
 REACT_APP_EMAILJS_TEMPLATE_VERIFY=
-REACT_APP_EMAILJS_TEMPLATE_RESET=
 ```
 
 Templates are managed in the [EmailJS dashboard](https://dashboard.emailjs.com/).

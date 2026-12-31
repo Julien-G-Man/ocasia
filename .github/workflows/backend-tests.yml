@@ -24,6 +24,7 @@ on:
           - quiz
           - flashcards
           - clash
+          - accounts
 
 jobs:
   test:
@@ -73,7 +74,7 @@ jobs:
           APP: ${{ inputs.app || 'all' }}
         run: |
           if [ "$APP" = "all" ]; then
-            uv run --no-sync python tests/run.py tutor quiz flashcards clash
+            uv run --no-sync python tests/run.py tutor quiz flashcards clash accounts
           else
             uv run --no-sync python tests/run.py "$APP"
           fi

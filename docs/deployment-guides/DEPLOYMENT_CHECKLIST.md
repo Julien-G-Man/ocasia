@@ -12,7 +12,7 @@ Use this before every production deploy.
   - Different OAuth credentials used for production vs development
 - **EmailJS (auth emails):**
   - `VITE_EMAILJS_PUBLIC_KEY`, `VITE_EMAILJS_SERVICE_ID` set in frontend env
-  - `VITE_EMAILJS_TEMPLATE_VERIFY`, `VITE_EMAILJS_TEMPLATE_RESET`, and `VITE_EMAILJS_TEMPLATE_WELCOME` point to live templates
+  - `VITE_EMAILJS_TEMPLATE_VERIFY` and `VITE_EMAILJS_TEMPLATE_WELCOME` point to live templates
   - Templates have `{{to_email}}` set as the "To Email" field in EmailJS dashboard
 - **Clash (WebSocket / multiplayer):**
   - `REDIS_URL` set to a standard Redis protocol URL: `rediss://default:<token>@<host>.upstash.io:6379` (Upstash) or equivalent. **Without this, WebSockets fall back to `InMemoryChannelLayer` which does not support multiple workers.**

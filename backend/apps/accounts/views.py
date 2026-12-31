@@ -1,4 +1,5 @@
 import logging
+import threading
 
 from django.utils import timezone
 from rest_framework import status
@@ -21,7 +22,7 @@ from .serializers import (
     ConfirmPasswordResetSerializer,
     user_to_dict,
 )
-from .services import get_uid, get_token
+from .services import EmailDeliveryError, get_uid, get_token, send_password_reset_email
 
 logger = logging.getLogger(__name__)
 
@@ -308,11 +309,20 @@ class UploadProfileImageView(APIView):
         return f"{settings.MEDIA_URL}{path}"
 
 
+def _deliver_password_reset(user):
+    try:
+        send_password_reset_email(user)
+    except EmailDeliveryError:
+        logger.error("Password reset email could not be delivered (user id %s)", user.pk)
+    except Exception:
+        logger.exception("Password reset email failed (user id %s)", user.pk)
+
+
 class RequestPasswordResetView(APIView):
     """
     POST /api/auth/request-password-reset/
-    Public. Accepts an email and sends a reset link if an account exists.
-    Always returns 200 with the same message — prevents email enumeration.
+    Public. Accepts an email and emails a reset link if an account exists.
+    The response is the same either way and never carries the uid or token.
     """
     permission_classes = [AllowAny]
     throttle_classes = [AuthThrottle]
@@ -320,21 +330,10 @@ class RequestPasswordResetView(APIView):
     def post(self, request):
         serializer = RequestPasswordResetSerializer(data=request.data)
         if serializer.is_valid():
-            email = serializer.validated_data["email"]
-            try:
-                user = User.objects.get(email=email)
-            except User.DoesNotExist:
-                logger.info("Password reset requested for unknown email: %s", email)
-            else:
-                logger.info("Password reset token generated for: %s", user.email)
-                return Response(
-                    {
-                        "detail": "If an account with that email exists, a reset link has been sent.",
-                        "uid": get_uid(user),
-                        "token": get_token(user),
-                    },
-                    status=status.HTTP_200_OK,
-                )
+            user = User.objects.filter(email=serializer.validated_data["email"]).first()
+            if user:
+                # In the background, so response time does not reveal whether the account exists.
+                threading.Thread(target=_deliver_password_reset, args=(user,), daemon=True).start()
 
         return Response(
             {"detail": "If an account with that email exists, a reset link has been sent."},

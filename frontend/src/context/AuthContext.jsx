@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import authService from "../services/auth";
-import { sendVerificationEmail, sendPasswordResetEmail, sendWelcomeEmail } from "../services/emailService";
+import { sendVerificationEmail, sendWelcomeEmail } from "../services/emailService";
 
 const AuthContext = createContext();
 
@@ -128,19 +128,8 @@ export const AuthProvider = ({ children }) => {
     return data;
   };
 
-  const requestPasswordReset = async (email) => {
-    const data = await authService.requestPasswordReset(email);
-    // data = { detail, uid?, token? } — uid+token only when account exists
-    if (data?.uid && data?.token) {
-      const resetLink = `${window.location.origin}/auth/reset-password?uid=${data.uid}&token=${data.token}`;
-      sendPasswordResetEmail({
-        toEmail: email,
-        userName: email.split("@")[0],
-        resetLink,
-      }).catch((err) => console.warn("[emailService] Password reset email failed:", err));
-    }
-    return data;
-  };
+  // The backend emails the reset link itself; the browser never sees the token.
+  const requestPasswordReset = (email) => authService.requestPasswordReset(email);
 
   const updateProfile = async (username, email) => {
     const { user } = await authService.updateProfile(username, email);

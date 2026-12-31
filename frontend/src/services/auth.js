@@ -124,7 +124,7 @@ export const authService = {
       const response = await authApi.post("/auth/request-password-reset/", {
         email: email.trim().toLowerCase(),
       });
-      return response.data; // { detail, uid?, token? } — uid+token only when account exists
+      return response.data; // { detail }
     } catch (err) {
       throw parseError(err);
     }

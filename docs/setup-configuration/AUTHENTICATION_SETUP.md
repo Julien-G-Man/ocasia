@@ -50,7 +50,7 @@ Custom Google Sign-In integration (no django-allauth dependency).
 - `POST /api/auth/change-password/` - Change password (requires old password)
 - `POST /api/auth/verify-email/` - Verify email with uid + token
 - `POST /api/auth/resend-verification/` - Get fresh uid + token to resend via EmailJS
-- `POST /api/auth/request-password-reset/` - Get uid + token for password reset email
+- `POST /api/auth/request-password-reset/` - Email a password reset link (returns no uid or token)
 - `POST /api/auth/confirm-password-reset/` - Set new password using uid + token
 
 ### Profile Management
@@ -59,7 +59,7 @@ Custom Google Sign-In integration (no django-allauth dependency).
 
 ## Email Verification
 
-Auth emails (verification, password reset) are sent by **EmailJS on the frontend** — no backend email infrastructure required for auth.
+Password reset emails are sent by the **backend** (see [PASSWORD_RESET.md](../authentication/PASSWORD_RESET.md)). Verification emails are still sent by **EmailJS on the frontend**, as follows.
 
 - The backend generates the token and returns `uid` + `token` in the API response.
 - The frontend constructs the link and calls `emailjs.send()`.
@@ -70,7 +70,6 @@ Auth emails (verification, password reset) are sent by **EmailJS on the frontend
 REACT_APP_EMAILJS_PUBLIC_KEY=
 REACT_APP_EMAILJS_SERVICE_ID=
 REACT_APP_EMAILJS_TEMPLATE_VERIFY=
-REACT_APP_EMAILJS_TEMPLATE_RESET=
 REACT_APP_EMAILJS_TEMPLATE_WELCOME=
 ```
 
