@@ -109,3 +109,19 @@ class EmailVerificationTests(APITestCase):
         self.assertEqual(set(response.data), {"detail"})
         send.assert_called_once()
 
+    def test_changing_email_needs_the_new_address_verified(self, send):
+        token = self.signup().data["token"]
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {token}")
+        old_link = self.emailed_params(send)
+        self.client.post("/api/auth/verify-email/", old_link)
+
+        send.reset_mock()
+        self.client.post("/api/profile/update-profile/", {"username": "kofi2"})
+        send.assert_not_called()
+        self.assertTrue(User.objects.get(username="kofi2").is_email_verified)
+
+        response = self.client.post("/api/profile/update-profile/", {"email": "new@example.com"})
+        self.assertFalse(response.data["user"]["is_email_verified"])
+        self.assertEqual(send.call_args.kwargs["to_email"], "new@example.com")
+        self.assertEqual(self.client.post("/api/auth/verify-email/", old_link).status_code, 400)
+
