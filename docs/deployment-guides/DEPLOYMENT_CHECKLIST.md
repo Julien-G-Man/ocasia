@@ -10,10 +10,12 @@ Use this before every production deploy.
   - Django `GOOGLE_OAUTH_CLIENT_ID` matches frontend `VITE_GOOGLE_CLIENT_ID`
   - Production domain added to Google Cloud Console authorized origins
   - Different OAuth credentials used for production vs development
-- **EmailJS (Google welcome email):**
+- **EmailJS (Google welcome email and contact form):**
   - `VITE_EMAILJS_PUBLIC_KEY`, `VITE_EMAILJS_SERVICE_ID` set in frontend env
   - `VITE_EMAILJS_TEMPLATE_WELCOME` points to a live template
-  - Templates have `{{to_email}}` set as the "To Email" field in EmailJS dashboard
+  - Welcome template has `{{to_email}}` set as the "To Email" field in EmailJS dashboard
+  - `VITE_EMAILJS_TEMPLATE_CONTACT` points to the contact receipt template: "To Email" is `{{email}}`, "Bcc" is your own inbox
+  - The free plan allows 2 templates and 200 emails a month, shared by both. A contact message falls back to Apps Script, then to Brevo
 - **Clash (WebSocket / multiplayer):**
   - `REDIS_URL` set to a standard Redis protocol URL: `rediss://default:<token>@<host>.upstash.io:6379` (Upstash) or equivalent. **Without this, WebSockets fall back to `InMemoryChannelLayer` which does not support multiple workers.**
   - `ALLOWED_HOSTS` env var set to a comma-separated list of allowed hostnames (e.g. `yourdomain.onrender.com,www.yourfrontend.com`). `settings.py` reads this and also auto-appends `RENDER_EXTERNAL_HOSTNAME` if set.

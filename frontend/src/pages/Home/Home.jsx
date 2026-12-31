@@ -10,6 +10,7 @@ import ValuesSection from "./ValuesSection";
 import FeaturesSection from "./FeaturesSection";
 import TestimonialsSection from "./TestimonialsSection";
 import GetInTouchSection from "./GetInTouchSection";
+import { sendContactEmail } from "../../services/emailService";
 
 const Home = ({ user }) => {
   const [contactStatus, setContactStatus] = useState("");
@@ -84,23 +85,34 @@ const Home = ({ user }) => {
       .trim() || null;
 
     // The backend keeps every message for the admin dashboard. It also emails it
-    // unless Google Apps Script already has.
+    // unless EmailJS or Google Apps Script already has.
     const sendToBackend = (alreadyEmailed) =>
       djangoApi.post("/dashboard/contact/", { ...payload, already_emailed: alreadyEmailed });
+
+    const sendThroughGas = async () => {
+      const res = await fetch(gasUrl, {
+        method: "POST",
+        body: JSON.stringify(payload),
+        headers: { "Content-Type": "text/plain" },
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || "GAS error");
+    };
 
     try {
       setIsSendingContact(true);
 
       let emailed = false;
-      if (gasUrl) {
+      try {
+        await sendContactEmail(payload);
+        emailed = true;
+      } catch (err) {
+        console.error("Contact form EmailJS error:", err);
+      }
+
+      if (!emailed && gasUrl) {
         try {
-          const res = await fetch(gasUrl, {
-            method: "POST",
-            body: JSON.stringify(payload),
-            headers: { "Content-Type": "text/plain" },
-          });
-          const data = await res.json();
-          if (!res.ok || !data.success) throw new Error(data.error || "GAS error");
+          await sendThroughGas();
           emailed = true;
         } catch (err) {
           console.error("Contact form GAS error:", err);
