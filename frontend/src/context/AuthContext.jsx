@@ -40,6 +40,7 @@ export const AuthProvider = ({ children }) => {
       setUser(user);
       setIsAuthenticated(true);
       localStorage.removeItem('lamla_guest_quiz_used');
+      localStorage.removeItem('lamla_guest_tutor_messages');
       return { user };
     } catch (err) {
       setIsAuthenticated(false);
@@ -56,6 +57,7 @@ export const AuthProvider = ({ children }) => {
       setUser(user);
       setIsAuthenticated(true);
       localStorage.removeItem('lamla_guest_quiz_used');
+      localStorage.removeItem('lamla_guest_tutor_messages');
 
       return { user };
     } catch (err) {
@@ -73,6 +75,7 @@ export const AuthProvider = ({ children }) => {
       setUser(user);
       setIsAuthenticated(true);
       localStorage.removeItem('lamla_guest_quiz_used');
+      localStorage.removeItem('lamla_guest_tutor_messages');
 
       // Send a welcome email only on first signup — returning users don't need it
       if (created && user?.email) {

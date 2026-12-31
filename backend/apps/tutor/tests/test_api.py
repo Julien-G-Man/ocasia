@@ -3,8 +3,10 @@ from unittest.mock import AsyncMock, patch
 
 from asgiref.sync import async_to_sync
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.cache import cache
 from django.test import TestCase
 from rest_framework.test import APIRequestFactory, force_authenticate
+from rest_framework.throttling import SimpleRateThrottle
 
 from apps.accounts.models import User
 from apps.tutor.models import TutorMessage, TutorSession
@@ -26,6 +28,8 @@ def _agent_result(response):
 class TutorAPIViewTests(TestCase):
     def setUp(self):
         self.factory = APIRequestFactory()
+        cache.clear()  # rate limit counters
+        self.user = User.objects.create_user(email="ama@example.com", username="ama")
 
     @patch("apps.tutor.views.TutorAgent")
     def test_chat_returns_agent_result(self, AgentMock):
@@ -36,6 +40,7 @@ class TutorAPIViewTests(TestCase):
             "/api/tutor/chat/", {"message": "Hi"}, format="json"
         )
 
+        force_authenticate(request, user=self.user)
         response = TutorChatView.as_view()(request)
 
         self.assertEqual(response.status_code, 200)
@@ -53,7 +58,7 @@ class TutorAPIViewTests(TestCase):
         AgentMock.return_value.run = AsyncMock(
             return_value=_agent_result("The answer")
         )
-        session = TutorSession.objects.create(session_id="existing-session")
+        session = TutorSession.objects.create(session_id="existing-session", user=self.user)
         TutorMessage.objects.create(session=session, sender="user", content="First question")
         TutorMessage.objects.create(session=session, sender="ai", content="First answer")
         request = self.factory.post(
@@ -62,6 +67,7 @@ class TutorAPIViewTests(TestCase):
             format="json",
         )
 
+        force_authenticate(request, user=self.user)
         response = TutorChatView.as_view()(request)
 
         self.assertEqual(response.status_code, 200)
@@ -95,6 +101,7 @@ class TutorAPIViewTests(TestCase):
     def test_chat_rejects_invalid_payload(self, AgentMock):
         request = self.factory.post("/api/tutor/chat/", {"message": " "}, format="json")
 
+        force_authenticate(request, user=self.user)
         response = TutorChatView.as_view()(request)
 
         self.assertEqual(response.status_code, 400)
@@ -111,6 +118,7 @@ class TutorAPIViewTests(TestCase):
             "/api/tutor/chat/stream/", {"message": "Hi"}, format="json"
         )
 
+        force_authenticate(request, user=self.user)
         response = TutorChatStreamView.as_view()(request)
         body = async_to_sync(_collect)(response.streaming_content)
 
@@ -123,6 +131,41 @@ class TutorAPIViewTests(TestCase):
             list(session.messages.values_list("sender", "content")),
             [("user", "Hi"), ("ai", "Hello")],
         )
+
+
+class TutorAccessTests(TestCase):
+    def setUp(self):
+        cache.clear()
+
+    def _send(self, data, **extra):
+        request = APIRequestFactory().post("/api/tutor/chat/", data, format="json", **extra)
+        return TutorChatView.as_view()(request)
+
+    @patch("apps.tutor.views.TutorAgent")
+    def test_guests_can_chat_without_supplying_their_own_history(self, AgentMock):
+        AgentMock.return_value.run = AsyncMock(return_value=_agent_result("Hello"))
+
+        response = self._send({"message": "Hi", "history": [{"role": "user", "content": "x" * 5000}]})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(AgentMock.call_args.kwargs["history"], [])
+
+    def test_guest_messages_are_short(self):
+        self.assertEqual(self._send({"message": "x" * 2001}).status_code, 400)
+
+    @patch.dict(SimpleRateThrottle.THROTTLE_RATES, {"tutor_guest": "1/day"})
+    @patch("apps.tutor.views.TutorAgent")
+    def test_guests_are_limited_by_address(self, AgentMock):
+        AgentMock.return_value.run = AsyncMock(return_value=_agent_result("Hello"))
+
+        self.assertEqual(self._send({"message": "Hi"}).status_code, 200)
+        self.assertEqual(self._send({"message": "Again"}).status_code, 429)
+        self.assertEqual(self._send({"message": "Hi"}, REMOTE_ADDR="10.0.0.2").status_code, 200)
+
+    def test_uploads_need_an_account(self):
+        request = APIRequestFactory().post("/api/tutor/upload/", {})
+
+        self.assertEqual(TutorDocumentUploadView.as_view()(request).status_code, 401)
 
 
 async def _collect(content):

@@ -157,7 +157,7 @@ function App() {
             <Route path="/materials/mine" element={<ProtectedRoute><MaterialsMine /></ProtectedRoute>} />
             <Route path="/materials/upload" element={<ProtectedRoute><MaterialUpload /></ProtectedRoute>} />
 
-            <Route path="/ai-tutor" element={<ProtectedRoute><Chatbot /></ProtectedRoute>} />
+            <Route path="/ai-tutor" element={<Chatbot />} />
             <Route path="/ai" element={<Navigate to="/ai-tutor" replace />} />
             <Route path="/chat" element={<Navigate to="/ai-tutor" replace />} />
             <Route path="/chatbot" element={<Navigate to="/ai-tutor" replace />} />

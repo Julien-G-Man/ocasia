@@ -7,10 +7,12 @@ import logging
 from asgiref.sync import async_to_sync, sync_to_async
 from django.conf import settings
 from django.http import StreamingHttpResponse
+from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.ai_limits import AIChatThrottle, AIGenerateThrottle, GuestTutorThrottle
 from apps.quiz.models import GeneratedQuiz
 from apps.tutor.models import TutorMessage
 from apps.tutor.serializers import (
@@ -82,16 +84,31 @@ def _authenticated_user_id(request) -> int | None:
     return user.id if getattr(user, "is_authenticated", False) else None
 
 
+GUEST_MESSAGE_CHARS = 2_000
+
+
+def _chat_payload(request) -> dict:
+    serializer = TutorChatRequestSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    payload = serializer.validated_data
+    payload["user_id"] = _authenticated_user_id(request)
+    if payload["user_id"] is None:
+        # Guests get short messages, and only the history saved here.
+        if len(payload["message"]) > GUEST_MESSAGE_CHARS:
+            raise ValidationError({"error": f"Sign up to send messages over {GUEST_MESSAGE_CHARS} characters."})
+        payload["history"] = []
+        payload["file_text"] = None
+    return payload
+
+
 class TutorChatView(APIView):
     """POST /api/tutor/chat/ — return one tutor response and agent metadata."""
 
     permission_classes = [AllowAny]
+    throttle_classes = [AIChatThrottle, GuestTutorThrottle]
 
     def post(self, request):
-        serializer = TutorChatRequestSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        payload = serializer.validated_data
-        payload["user_id"] = _authenticated_user_id(request)
+        payload = _chat_payload(request)
         try:
             session = TutorConversationStore.get_or_create_session(request.user, payload)
             if session is not None:
@@ -128,12 +145,10 @@ class TutorChatStreamView(APIView):
     """POST /api/tutor/chat/stream/ — stream tutor lifecycle/token events as SSE."""
 
     permission_classes = [AllowAny]
+    throttle_classes = [AIChatThrottle, GuestTutorThrottle]
 
     def post(self, request):
-        serializer = TutorChatRequestSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        payload = serializer.validated_data
-        payload["user_id"] = _authenticated_user_id(request)
+        payload = _chat_payload(request)
         try:
             session = TutorConversationStore.get_or_create_session(request.user, payload)
             if session is not None:
@@ -186,6 +201,7 @@ class TutorDocumentUploadView(APIView):
     """POST /api/tutor/upload/ — extract an uploaded file and return a tutor response."""
 
     permission_classes = [IsAuthenticated]
+    throttle_classes = [AIChatThrottle]
 
     def post(self, request):
         serializer = TutorDocumentUploadSerializer(data=request.data)
@@ -262,6 +278,7 @@ class TutorQuizFromAgentView(APIView):
     """
 
     permission_classes = [IsAuthenticated]
+    throttle_classes = [AIGenerateThrottle]
 
     def post(self, request):
         serializer = TutorQuizFromAgentSerializer(data=request.data)
