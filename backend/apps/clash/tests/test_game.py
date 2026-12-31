@@ -4,7 +4,8 @@ import asyncio
 from unittest.mock import AsyncMock
 
 from django.core.cache import cache
-from django.test import TestCase
+from django.test import TestCase, override_settings
+from rest_framework.authtoken.models import Token
 
 from apps.accounts.models import User
 from apps.clash.consumers import ClashConsumer
@@ -13,6 +14,7 @@ from apps.clash.models import ClashParticipant, ClashRoom
 QUESTION = {"question": "Q", "options": ["a", "b", "c", "d"], "answer": "A"}
 
 
+@override_settings(SECURE_SSL_REDIRECT=False)
 class GameTests(TestCase):
     def setUp(self):
         cache.clear()
@@ -90,4 +92,15 @@ class GameTests(TestCase):
         await self.answer(outsider)
 
         outsider.send_json.assert_not_awaited()
+
+    def test_answers_cannot_be_read_until_the_game_is_over(self):
+        token = Token.objects.create(user=self.users[1])
+        url = f"/api/clash/{self.room.room_code}/results/"
+
+        def results():
+            return self.client.get(url, HTTP_AUTHORIZATION=f"Token {token.key}")
+
+        self.assertEqual(results().status_code, 400)
+        ClashRoom.objects.filter(pk=self.room.pk).update(status=ClashRoom.FINISHED)
+        self.assertEqual(results().status_code, 200)
 
