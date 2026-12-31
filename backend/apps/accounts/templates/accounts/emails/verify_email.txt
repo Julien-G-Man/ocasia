@@ -1,0 +1,9 @@
+{% autoescape off %}Hi {{ name }},
+
+Confirm that this is your email address for {{ site_name }} by opening this link:
+
+{{ verify_link }}
+
+The link expires in {{ valid_hours }} hours. If you did not create an account or add this address, ignore this email.
+
+The {{ site_name }} Team{% endautoescape %}

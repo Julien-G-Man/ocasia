@@ -22,7 +22,7 @@ from .serializers import (
     ConfirmPasswordResetSerializer,
     user_to_dict,
 )
-from .services import EmailDeliveryError, get_uid, get_token, send_password_reset_email
+from .services import EmailDeliveryError, send_password_reset_email, send_verification_email
 
 logger = logging.getLogger(__name__)
 
@@ -39,8 +39,22 @@ class AuthThrottle(SimpleRateThrottle):
         return f"auth_{self.get_ident(request)}"
 
 
+def _deliver(send, user):
+    try:
+        send(user)
+    except EmailDeliveryError:
+        logger.error("%s could not be delivered (user id %s)", send.__name__, user.pk)
+    except Exception:
+        logger.exception("%s failed (user id %s)", send.__name__, user.pk)
+
+
+def _send_in_background(send, user):
+    # The request neither waits for the mail provider nor reveals by its timing that mail was sent.
+    threading.Thread(target=_deliver, args=(send, user), daemon=True).start()
+
+
 class SignupView(APIView):
-    """POST /api/auth/signup/ - public, creates user, returns token + user + verification uid/token for EmailJS."""
+    """POST /api/auth/signup/ - public, creates user, returns token + user, emails a verification link."""
     permission_classes = [AllowAny]
     throttle_classes = [AuthThrottle]
 
@@ -54,15 +68,9 @@ class SignupView(APIView):
             token, _ = Token.objects.get_or_create(user=user)
 
             logger.info("New user registered: %s (admin=%s)", user.email, user.is_admin)
+            _send_in_background(send_verification_email, user)
             return Response(
-                {
-                    "token": token.key,
-                    "user": user_to_dict(user),
-                    "verification": {
-                        "uid": get_uid(user),
-                        "token": get_token(user),
-                    },
-                },
+                {"token": token.key, "user": user_to_dict(user)},
                 status=status.HTTP_201_CREATED,
             )
         except Exception:
@@ -160,13 +168,9 @@ class ResendVerificationEmailView(APIView):
             return Response({"detail": detail}, status=status.HTTP_400_BAD_REQUEST)
 
         user = serializer.validated_data["user"]
-        logger.info("Verification token regenerated for: %s", user.email)
+        _send_in_background(send_verification_email, user)
         return Response(
-            {
-                "detail": "Verification data ready.",
-                "uid": get_uid(user),
-                "token": get_token(user),
-            },
+            {"detail": "Verification email sent."},
             status=status.HTTP_200_OK,
         )
 
@@ -309,15 +313,6 @@ class UploadProfileImageView(APIView):
         return f"{settings.MEDIA_URL}{path}"
 
 
-def _deliver_password_reset(user):
-    try:
-        send_password_reset_email(user)
-    except EmailDeliveryError:
-        logger.error("Password reset email could not be delivered (user id %s)", user.pk)
-    except Exception:
-        logger.exception("Password reset email failed (user id %s)", user.pk)
-
-
 class RequestPasswordResetView(APIView):
     """
     POST /api/auth/request-password-reset/
@@ -332,8 +327,7 @@ class RequestPasswordResetView(APIView):
         if serializer.is_valid():
             user = User.objects.filter(email=serializer.validated_data["email"]).first()
             if user:
-                # In the background, so response time does not reveal whether the account exists.
-                threading.Thread(target=_deliver_password_reset, args=(user,), daemon=True).start()
+                _send_in_background(send_password_reset_email, user)
 
         return Response(
             {"detail": "If an account with that email exists, a reset link has been sent."},
