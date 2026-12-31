@@ -241,6 +241,11 @@ REST_FRAMEWORK = {
         "tutor_guest": "100/day",  # per address, for signed-out visitors
         "contact": "10/hour",  # Contact form / newsletter - prevents email spam
     },
+    # DRF's browsable HTML pages are for local development only.
+    "DEFAULT_RENDERER_CLASSES": [
+        "rest_framework.renderers.JSONRenderer",
+        *(["rest_framework.renderers.BrowsableAPIRenderer"] if DEBUG else []),
+    ],
     # Return clean 401s instead of redirecting to login page
     "UNAUTHENTICATED_USER": None,
 }
@@ -280,10 +285,7 @@ SITE_NAME="Ocasia"
 _frontend_url_default = "http://localhost:3000" if DEBUG else "https://ocasia.live"
 FRONTEND_URL = os.getenv("FRONTEND_URL", _frontend_url_default)
 
-CHATBOT_MAX_TOKENS = int(os.getenv("CHATBOT_MAX_TOKENS", "1200"))
-
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
-TUTOR_MODEL = os.getenv("TUTOR_MODEL", "gpt-5.6-luna")
 TUTOR_TEMPERATURE = float(os.getenv("TUTOR_TEMPERATURE", "0.3"))
 
 DEEPSEEK_API_URL = os.getenv("DEEPSEEK_API_URL")
