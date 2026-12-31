@@ -169,6 +169,7 @@ class UpdateProfileSerializer(serializers.Serializer):
             instance.email = email
             instance.is_email_verified = False
             instance.email_verified_at = None
+            instance.google_sub = None  # that Google account belonged to the old address
         instance.save()
         return instance
 

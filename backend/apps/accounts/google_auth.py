@@ -8,6 +8,7 @@ import os
 from google.oauth2 import id_token
 from google.auth.transport import requests
 from django.contrib.auth import get_user_model
+from django.contrib.auth.hashers import make_password
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.authtoken.models import Token
@@ -75,32 +76,55 @@ class GoogleAuthView(APIView):
             picture = idinfo.get('picture', '')
             google_sub = idinfo.get('sub')  # Google user ID
 
-            if not email:
+            if not email or not google_sub:
                 return Response(
                     {'detail': 'Email not provided by Google.'},
                     status=status.HTTP_400_BAD_REQUEST
                 )
 
+            if not idinfo.get('email_verified'):
+                return Response(
+                    {'detail': 'Your Google email address is not verified.'},
+                    status=status.HTTP_401_UNAUTHORIZED
+                )
+
             email = email.lower()
 
-            # Get or create user
-            user, created = User.objects.get_or_create(
-                email=email,
-                defaults={
-                    'username': lambda: _free_username(email),
-                    'is_email_verified': True, 
-                    'profile_image': picture,
-                }
-            )
+            user = User.objects.filter(google_sub=google_sub).first()
+            created = False
+            if user is None:
+                user, created = User.objects.get_or_create(
+                    email=email,
+                    defaults={
+                        'username': lambda: _free_username(email),
+                        'password': lambda: make_password(None),  # no password sign-in
+                        'google_sub': google_sub,
+                        'is_email_verified': True,
+                        'email_verified_at': timezone.now(),
+                        'profile_image': picture,
+                    }
+                )
+                if not created:
+                    if user.google_sub:
+                        return Response(
+                            {'detail': 'This email is linked to a different Google account.'},
+                            status=status.HTTP_401_UNAUTHORIZED
+                        )
+                    # First Google sign-in on this account. Whoever set its password never
+                    # had to prove they own the address, so that password stops working.
+                    user.google_sub = google_sub
+                    user.set_unusable_password()
 
             # Update user info if already exists
             if not created:
                 if picture and not user.profile_image:
                     user.profile_image = picture
-                if not user.is_email_verified:
+                if user.email == email and not user.is_email_verified:
                     user.is_email_verified = True
                     user.email_verified_at = timezone.now()
-                user.save(update_fields=['profile_image', 'is_email_verified', 'email_verified_at'])
+                user.save(update_fields=[
+                    'google_sub', 'password', 'profile_image', 'is_email_verified', 'email_verified_at',
+                ])
 
             # Update login tracking
             user.last_login = timezone.now()
