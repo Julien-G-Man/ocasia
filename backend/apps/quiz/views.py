@@ -11,6 +11,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.core.ai_engine import APIIntegrationError
+from apps.core.ai_limits import AIGenerateThrottle, QuizSubmitThrottle
 from apps.quiz.services import  (generate_quiz, submit_quiz, 
     list_history, get_replay, list_weak_areas, list_due_topics)
 from apps.quiz.models import GeneratedQuiz, QuizSession
@@ -31,6 +32,7 @@ MAX_STUDY_TEXT = 50_000
 
 class QuizGenerateView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [AIGenerateThrottle]
 
     def post(self, request):
         serializer = QuizGenerateRequestSerializer(data=request.data)
@@ -97,6 +99,7 @@ class GeneratedQuizView(APIView):
 
 class QuizSubmitView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [QuizSubmitThrottle]
 
     def post(self, request):
         serializer = QuizSubmitRequestSerializer(data=request.data)

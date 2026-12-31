@@ -208,6 +208,20 @@ The following public endpoints are rate-limited to **10 requests per hour per IP
 
 **Response on limit exceeded:** HTTP 429 Too Many Requests with `Retry-After` header.
 
+### AI Cost Limits
+
+| Endpoint | Limit |
+|---|---|
+| Quiz, flashcard and Clash question generation, quiz from the tutor | 20 per hour per user |
+| Tutor messages and uploads | 60 per hour per user |
+| Flashcard explanations | 60 per hour per user |
+| Quiz submission | 30 per hour per user |
+| Tutor messages from signed-out visitors | 100 per day per address |
+
+The tutor page sends signed-out visitors to sign up after three messages. That count is kept in the browser, so the per-address limit is what bounds anyone who skips it. Guests are also limited to 2,000 characters a message. Uploads need an account.
+
+A submitted quiz may hold at most 40 questions, 10 of them written, and each graded text is cut to 2,000 characters. Classes are in `backend/apps/core/ai_limits.py`.
+
 ### Admin Authorization
 
 The `IsAdminUser` permission class enforces admin-only endpoints:

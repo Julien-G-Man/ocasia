@@ -12,6 +12,7 @@ from rest_framework.authentication import TokenAuthentication
 from rest_framework.exceptions import AuthenticationFailed
 
 from apps.core.ai_engine import APIIntegrationError
+from apps.core.ai_limits import AIGenerateThrottle, over_ai_limit
 from apps.quiz.services import generate_quiz
 from .models import ClashRoom, ClashParticipant, MAX_PARTICIPANTS, VALID_TIME_OPTIONS
 
@@ -75,6 +76,10 @@ async def create_clash(request):
             f"Use broad general knowledge of {subject}. "
             f"Cover varied subtopics so players with different preparation levels all encounter something familiar."
         )
+
+    limited = await over_ai_limit(AIGenerateThrottle, user)
+    if limited:
+        return limited
 
     try:
         quiz_data = await asyncio.wait_for(

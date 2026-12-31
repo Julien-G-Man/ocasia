@@ -261,6 +261,10 @@ const toUiMessage = (msg) => {
     };
 };
 
+// Signed-out visitors can try the tutor before signing up.
+const GUEST_MESSAGE_LIMIT = 3;
+const GUEST_COUNT_KEY = 'lamla_guest_tutor_messages';
+
 const Chatbot = ({ user: userProp }) => {
     const { user: authUser } = useAuth();
     const user = userProp ?? authUser;
@@ -426,6 +430,10 @@ const Chatbot = ({ user: userProp }) => {
 
     const handleQuizFormGenerate = async (topic, numQ, timeLimit) => {
         if (!topic.trim() || quizFormGenerating) return;
+        if (!isAuthenticated) {
+            navigate('/auth/signup'); // quizzes are saved to an account
+            return;
+        }
         setQuizFormGenerating(true);
 
         const cardId = messageIdCounter++;
@@ -511,6 +519,15 @@ const Chatbot = ({ user: userProp }) => {
         if ((!isTextPresent && !fileToSend) || isProcessing) return;
         if (!isTextPresent && fileToSend) text = 'Analyze the uploaded document and summarize its key concepts.';
 
+        if (!isAuthenticated) {
+            const sent = Number(localStorage.getItem(GUEST_COUNT_KEY)) || 0;
+            if (sent >= GUEST_MESSAGE_LIMIT) {
+                navigate('/auth/signup');
+                return;
+            }
+            localStorage.setItem(GUEST_COUNT_KEY, sent + 1);
+        }
+
         userScrolledRef.current = false;
         addMessage(text, 'user', null, fileToSend ? { attachment: { name: fileToSend.name, size: fileToSend.size } } : {});
         setMessageInput('');
@@ -566,8 +583,12 @@ const Chatbot = ({ user: userProp }) => {
                 });
 
                 if (!sseRes.ok) {
+                    if (sseRes.status === 429 && !isAuthenticated) {
+                        navigate('/auth/signup');
+                        return;
+                    }
                     const errData = await sseRes.json().catch(() => ({}));
-                    throw new Error(errData.error || `Request failed (${sseRes.status})`);
+                    throw new Error(errData.error || errData.detail || `Request failed (${sseRes.status})`);
                 }
 
                 let fullText = '';      // accumulated token content
@@ -643,7 +664,7 @@ const Chatbot = ({ user: userProp }) => {
             setIsProcessing(false);
             scrollToBottom();
         }
-    }, [messageInput, attachedFile, isSocratic, isProcessing, currentSessionId, fetchChatHistory]);
+    }, [messageInput, attachedFile, isSocratic, isProcessing, currentSessionId, fetchChatHistory, isAuthenticated, navigate]);
 
     const copyToClipboard = (text, id) => {
         navigator.clipboard.writeText(text)

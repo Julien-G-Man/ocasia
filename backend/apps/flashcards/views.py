@@ -23,6 +23,7 @@ from .serializers import (
     UpdateFlashcardRequestSerializer,
 )
 from apps.core.ai_engine import APIIntegrationError
+from apps.core.ai_limits import AIExplainThrottle, AIGenerateThrottle, over_ai_limit
 from . import services
 
 logger = logging.getLogger(__name__)
@@ -127,6 +128,10 @@ async def generate_flashcards(request):
             return _serializer_error_response(serializer)
 
         payload = serializer.validated_data
+
+        limited = await over_ai_limit(AIGenerateThrottle, _user)
+        if limited:
+            return limited
 
         _t0 = perf_counter()
         result = await asyncio.wait_for(
@@ -405,6 +410,10 @@ async def explain_flashcard(request):
             question = payload["question"]
             answer = payload["answer"]
 
+        limited = await over_ai_limit(AIExplainThrottle, user)  # cached ones above are free
+        if limited:
+            return limited
+
         explanation = await asyncio.wait_for(
             services.explain_flashcard(question=question, answer=answer),
             timeout=EXPLAIN_TIMEOUT_SECONDS,
@@ -448,14 +457,16 @@ def update_flashcard(request):
 
         payload = serializer.validated_data
 
-        card = Flashcard.objects.select_for_update().get(
-            id=payload["card_id"],
-            deck__user=user,
-        )
+        # select_for_update() only works inside a transaction.
+        with transaction.atomic():
+            card = Flashcard.objects.select_for_update().get(
+                id=payload["card_id"],
+                deck__user=user,
+            )
 
-        card.question = payload["question"]
-        card.answer = payload["answer"]
-        card.save(update_fields=["question", "answer"])
+            card.question = payload["question"]
+            card.answer = payload["answer"]
+            card.save(update_fields=["question", "answer"])
 
         return JsonResponse({
             "status": "updated",
