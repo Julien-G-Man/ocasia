@@ -1,4 +1,5 @@
 import logging
+import threading
 
 from django.utils import timezone
 from rest_framework import status
@@ -21,7 +22,7 @@ from .serializers import (
     ConfirmPasswordResetSerializer,
     user_to_dict,
 )
-from .services import get_uid, get_token
+from .services import EmailDeliveryError, get_uid, get_token, send_password_reset_email
 
 logger = logging.getLogger(__name__)
 
@@ -308,20 +309,35 @@ class UploadProfileImageView(APIView):
         return f"{settings.MEDIA_URL}{path}"
 
 
+def _deliver_password_reset(user):
+    try:
+        send_password_reset_email(user)
+    except EmailDeliveryError:
+        logger.error("Password reset email could not be delivered (user id %s)", user.pk)
+    except Exception:
+        logger.exception("Password reset email failed (user id %s)", user.pk)
+
+
 class RequestPasswordResetView(APIView):
     """
     POST /api/auth/request-password-reset/
-    Public. Accepts an email and sends a reset link if an account exists.
-    Always returns 200 with the same message — prevents email enumeration.
+    Public. Accepts an email and emails a reset link if an account exists.
+    The response is the same either way and never carries the uid or token.
     """
     permission_classes = [AllowAny]
     throttle_classes = [AuthThrottle]
 
     def post(self, request):
-        # Off: the request endpoint gave the reset token to whoever asked.
+        serializer = RequestPasswordResetSerializer(data=request.data)
+        if serializer.is_valid():
+            user = User.objects.filter(email=serializer.validated_data["email"]).first()
+            if user:
+                # In the background, so response time does not reveal whether the account exists.
+                threading.Thread(target=_deliver_password_reset, args=(user,), daemon=True).start()
+
         return Response(
-            {"detail": "Password reset is temporarily unavailable."},
-            status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            {"detail": "If an account with that email exists, a reset link has been sent."},
+            status=status.HTTP_200_OK,
         )
 
 
@@ -334,10 +350,22 @@ class ConfirmPasswordResetView(APIView):
     throttle_classes = [AuthThrottle]
 
     def post(self, request):
-        # Off: the request endpoint gave the reset token to whoever asked.
+        serializer = ConfirmPasswordResetSerializer(data=request.data)
+        if not serializer.is_valid():
+            errors = serializer.errors
+            non_field = errors.get("non_field_errors", [])
+            detail = non_field[0] if non_field else "Password reset failed."
+            return Response({"detail": detail}, status=status.HTTP_400_BAD_REQUEST)
+
+        user = serializer.save()
+
+        # Invalidate all existing auth tokens — forces re-login with new password
+        Token.objects.filter(user=user).delete()
+
+        logger.info("Password reset confirmed for: %s", user.email)
         return Response(
-            {"detail": "Password reset is temporarily unavailable."},
-            status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            {"detail": "Password reset successfully. Please log in with your new password."},
+            status=status.HTTP_200_OK,
         )
 
 

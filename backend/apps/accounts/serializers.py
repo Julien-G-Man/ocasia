@@ -8,6 +8,7 @@ from django.utils.http import urlsafe_base64_decode
 from rest_framework import serializers
 
 from .models import User
+from .services import password_reset_tokens
 
 logger = logging.getLogger(__name__)
 
@@ -191,7 +192,7 @@ class ConfirmPasswordResetSerializer(serializers.Serializer):
         except (User.DoesNotExist, ValueError, TypeError, OverflowError):
             raise serializers.ValidationError("Invalid or expired reset link.")
 
-        if not default_token_generator.check_token(user, data["token"]):
+        if not password_reset_tokens.check_token(user, data["token"]):
             raise serializers.ValidationError("Invalid or expired reset link.")
 
         data["user"] = user

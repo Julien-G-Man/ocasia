@@ -283,7 +283,7 @@ ADMIN_EMAIL = os.getenv("ADMIN_EMAIL")
 PAYSTACK_PUBLIC_KEY = os.getenv("PAYSTACK_PUBLIC_KEY", "")   
 PAYSTACK_SECRET_KEY = os.getenv("PAYSTACK_SECRET_KEY", "") 
 
-# Dashboard emails (contact form, newsletter) — auth emails use EmailJS on the frontend
+# Password reset and dashboard emails. Verification and welcome emails use EmailJS on the frontend
 EMAIL_BACKEND_PRIORITY = os.getenv("EMAIL_BACKEND_PRIORITY")  # brevo, resend, smtp, console
 RESEND_API_KEY = os.getenv("RESEND_API_KEY")
 BREVO_API_KEY = os.getenv("BREVO_API_KEY")
