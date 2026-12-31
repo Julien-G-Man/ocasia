@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import authService from "../services/auth";
-import { sendVerificationEmail, sendWelcomeEmail } from "../services/emailService";
+import { sendWelcomeEmail } from "../services/emailService";
 
 const AuthContext = createContext();
 
@@ -52,18 +52,10 @@ export const AuthProvider = ({ children }) => {
   const signup = async (email, password, username) => {
     setIsLoading(true);
     try {
-      const { user, verification } = await authService.signup(email, password, username);
+      const { user } = await authService.signup(email, password, username);
       setUser(user);
       setIsAuthenticated(true);
       localStorage.removeItem('lamla_guest_quiz_used');
-
-      // Send verification email via EmailJS (non-fatal if it fails)
-      if (verification?.uid && verification?.token) {
-        const verifyLink = `${window.location.origin}/auth/verify-email?uid=${verification.uid}&token=${verification.token}`;
-        sendVerificationEmail({ toEmail: email, userName: username, verifyLink }).catch((err) =>
-          console.warn("[emailService] Verification email failed:", err)
-        );
-      }
 
       return { user };
     } catch (err) {
@@ -114,19 +106,8 @@ export const AuthProvider = ({ children }) => {
     localStorage.setItem("user", JSON.stringify(updatedUser));
   };
 
-  const resendVerificationEmail = async () => {
-    const data = await authService.resendVerificationEmail();
-    // data = { detail, uid, token }
-    if (data?.uid && data?.token && user?.email) {
-      const verifyLink = `${window.location.origin}/auth/verify-email?uid=${data.uid}&token=${data.token}`;
-      sendVerificationEmail({
-        toEmail: user.email,
-        userName: user.username || user.email,
-        verifyLink,
-      }).catch((err) => console.warn("[emailService] Resend verification failed:", err));
-    }
-    return data;
-  };
+  // The backend emails the verification link itself.
+  const resendVerificationEmail = () => authService.resendVerificationEmail();
 
   // The backend emails the reset link itself; the browser never sees the token.
   const requestPasswordReset = (email) => authService.requestPasswordReset(email);
