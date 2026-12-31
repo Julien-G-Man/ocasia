@@ -702,9 +702,10 @@ class AdminUserDeleteView(APIView):
                           request.user.email, target.id, target.email, timezone.now())
             
             target.delete()
+            cache.delete('admin:stats')  # or the overview keeps counting them
             return Response({'detail': f'User {target.username} removed.'})
         except User.DoesNotExist:
-            return Response({'detail': f'User {target.username} not found.'}, status=404)
+            return Response({'detail': 'User not found.'}, status=404)
 
 
 class ContactMessageView(APIView):
