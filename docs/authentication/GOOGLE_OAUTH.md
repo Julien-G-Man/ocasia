@@ -62,17 +62,7 @@ google-auth-oauthlib==1.2.1
 google-auth-httplib2==0.2.0
 ```
 
-**User Creation Logic:**
-```python
-user, created = User.objects.get_or_create(
-    email=email.lower(),
-    defaults={
-        'username': email.split('@')[0], 
-        'is_email_verified': True, 
-        'profile_image': picture,
-    }
-)
-```
+**User creation:** see [User Matching](#user-matching).
 
 ### Frontend
 
@@ -322,9 +312,11 @@ Google auth endpoint shares rate limits with traditional auth:
 
 ### User Matching
 
-- Users matched by **email address** (case-insensitive)
-- Prevents duplicate accounts for same email
-- Email verified automatically (trusted from Google)
+- Google must report the email as verified.
+- Users are matched by Google account ID (`google_sub`), then by email address.
+- The first Google sign-in on an existing account links it, **removes its password** and signs out its other sessions, because signing up never proved ownership of the address. The user can set a new password through password reset.
+- A different Google account with the same email is refused. Changing the account email removes the link.
+- New accounts take the part before the @ as username, numbered if taken (`ama`, `ama2`).
 
 ### Data Privacy
 
