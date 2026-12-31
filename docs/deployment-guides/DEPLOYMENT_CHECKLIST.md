@@ -10,9 +10,9 @@ Use this before every production deploy.
   - Django `GOOGLE_OAUTH_CLIENT_ID` matches frontend `VITE_GOOGLE_CLIENT_ID`
   - Production domain added to Google Cloud Console authorized origins
   - Different OAuth credentials used for production vs development
-- **EmailJS (auth emails):**
+- **EmailJS (Google welcome email):**
   - `VITE_EMAILJS_PUBLIC_KEY`, `VITE_EMAILJS_SERVICE_ID` set in frontend env
-  - `VITE_EMAILJS_TEMPLATE_VERIFY` and `VITE_EMAILJS_TEMPLATE_WELCOME` point to live templates
+  - `VITE_EMAILJS_TEMPLATE_WELCOME` points to a live template
   - Templates have `{{to_email}}` set as the "To Email" field in EmailJS dashboard
 - **Clash (WebSocket / multiplayer):**
   - `REDIS_URL` set to a standard Redis protocol URL: `rediss://default:<token>@<host>.upstash.io:6379` (Upstash) or equivalent. **Without this, WebSockets fall back to `InMemoryChannelLayer` which does not support multiple workers.**

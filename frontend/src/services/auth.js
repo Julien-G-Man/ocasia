@@ -46,10 +46,10 @@ export const authService = {
         password,
         username: username.trim(),
       });
-      const { token, user, verification } = response.data;
+      const { token, user } = response.data;
       if (token) localStorage.setItem("auth_token", token);
       if (user) localStorage.setItem("user", JSON.stringify(user));
-      return { token, user, verification };
+      return { token, user };
     } catch (err) {
       throw parseError(err);
     }
@@ -113,7 +113,7 @@ export const authService = {
   resendVerificationEmail: async () => {
     try {
       const response = await authApi.post("/auth/resend-verification/");
-      return response.data; // { detail, uid, token }
+      return response.data; // { detail }
     } catch (err) {
       throw parseError(err);
     }

@@ -63,6 +63,9 @@ class User(AbstractBaseUser, PermissionsMixin):
     is_staff  = models.BooleanField(default=False)
 
     profile_image = models.URLField(blank=True, null=True)
+
+    # Google's ID for the account that signs in here; null until Google is first used.
+    google_sub = models.CharField(max_length=255, unique=True, null=True, blank=True)
     
     is_email_verified  = models.BooleanField(default=False)
     email_verified_at  = models.DateTimeField(null=True, blank=True)

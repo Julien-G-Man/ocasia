@@ -1,7 +1,7 @@
 import logging
 import requests
 from django.conf import settings
-from django.contrib.auth.tokens import PasswordResetTokenGenerator, default_token_generator
+from django.contrib.auth.tokens import PasswordResetTokenGenerator
 from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
 from django.utils.encoding import force_bytes
@@ -18,17 +18,23 @@ def get_uid(user) -> str:
     return urlsafe_base64_encode(force_bytes(user.pk))
 
 
-def get_token(user) -> str:
-    return default_token_generator.make_token(user)
-
-
 class _PasswordResetTokens(PasswordResetTokenGenerator):
-    # Its own salt: verification tokens, which the API does return to clients,
-    # must never work for resetting a password.
+    # Its own salt, so no other kind of token works for resetting a password.
     key_salt = "apps.accounts.services.PasswordResetTokens"
 
 
 password_reset_tokens = _PasswordResetTokens()
+
+
+class _EmailVerificationTokens(PasswordResetTokenGenerator):
+    key_salt = "apps.accounts.services.EmailVerificationTokens"
+
+    def _make_hash_value(self, user, timestamp):
+        # Tied to the address it was sent to; logging in does not cancel the link.
+        return f"{user.pk}{user.email}{user.is_email_verified}{timestamp}"
+
+
+email_verification_tokens = _EmailVerificationTokens()
 
 
 def _resolve_from_email() -> str:
@@ -42,7 +48,7 @@ def _resolve_from_email() -> str:
 def _get_backend_priority() -> list[str]:
     """
     Determine backend priority order from EMAIL_BACKEND_PRIORITY env var.
-    Used by password reset and dashboard emails. Verification and welcome emails are sent via EmailJS.
+    Used by password reset, verification and dashboard emails. Welcome emails are sent via EmailJS.
 
     Set EMAIL_BACKEND_PRIORITY in your .env as a comma-separated list.
     Available backends: brevo, resend, smtp, console
@@ -175,13 +181,13 @@ def _send_via_django_mail(subject: str, to_email: str, html_body: str, text_body
 def _send_via_console(subject: str, to_email: str, html_body: str, text_body: str) -> None:
     """Prints email to console. For local testing only."""
     logger.info("=== [CONSOLE EMAIL] To: %s | Subject: %s ===", to_email, subject)
-    # Bodies can hold password reset links, so keep them out of production logs.
+    # Bodies can hold reset and verification links, so keep them out of production logs.
     logger.info(text_body if settings.DEBUG else "(body hidden outside DEBUG)")
 
 
 # ─── Router ───────────────────────────────────────────────────────────────────
-# Used for password reset and dashboard contact/newsletter emails.
-# Verification and welcome emails are sent via EmailJS on the frontend.
+# Used for password reset, verification and dashboard contact/newsletter emails.
+# Welcome emails are sent via EmailJS on the frontend.
 
 _BACKEND_MAP = {
     "brevo":   _send_via_brevo,
@@ -226,6 +232,23 @@ def send_templated_email(*, subject: str, to_email: str, template_prefix: str, c
     text_body = render_to_string(f"{template_prefix}.txt", context)
     html_body = render_to_string(f"{template_prefix}.html", context)
     _send_email(subject=subject, to_email=to_email, html_body=html_body, text_body=text_body)
+
+
+def send_verification_email(user) -> None:
+    """Email a verification link to the account's own address. The link is never returned or logged."""
+    query = urlencode({"uid": get_uid(user), "token": email_verification_tokens.make_token(user)})
+    context = {
+        "site_name": settings.SITE_NAME,
+        "name": user.username,
+        "verify_link": f"{settings.FRONTEND_URL.rstrip('/')}/auth/verify-email?{query}",
+        "valid_hours": settings.PASSWORD_RESET_TIMEOUT // 3600,
+    }
+    send_templated_email(
+        subject=f"Verify your {settings.SITE_NAME} email",
+        to_email=user.email,
+        template_prefix="accounts/emails/verify_email",
+        context=context,
+    )
 
 
 def send_password_reset_email(user) -> None:
