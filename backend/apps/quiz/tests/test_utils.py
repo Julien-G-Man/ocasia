@@ -306,6 +306,28 @@ class TopicCaseTests(TestCase):
 
         self.assertEqual(scores, {"Enzymes": [1, 2]})
 
+    def test_backfill_skips_users_with_rows_and_merges_subject_case(self):
+        from django.core.management import call_command
+
+        from apps.accounts.models import User
+        from apps.quiz.models import QuizSession, TopicPerformance
+
+        other = User.objects.create_user(email="new@example.com", username="new")
+        TopicPerformance.objects.create(
+            user=self.user, topic="Enzymes", subject="Biology",
+            total_questions=5, correct_answers=5, accuracy=100,
+        )
+        for user, subject in ((self.user, "Biology"), (other, "Biology"), (other, "biology")):
+            QuizSession.objects.create(
+                user=user, subject=subject, total_questions=4,
+                correct_answers=1, score_percentage=25,
+            )
+
+        call_command("backfill_topic_performance", verbosity=0, stdout=io.StringIO())
+
+        self.assertEqual([r.topic for r in TopicPerformance.objects.filter(user=self.user)], ["Enzymes"])
+        self.assertEqual(TopicPerformance.objects.get(user=other).total_questions, 8)
+
 
 class UpdateQuizScheduleTests(TestCase):
     def setUp(self):

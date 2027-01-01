@@ -5,8 +5,9 @@ Reads all existing QuizSession rows and builds TopicPerformance +
 QuizTopicSchedule from them so historical data is reflected in weak
 area detection and spaced scheduling.
 
-Safe to re-run: existing rows are updated with the full aggregate, so
-running this twice does not double-count anything.
+Safe to re-run: only users with no TopicPerformance rows get them. Live rows
+are per question topic and weighted towards recent answers, which session
+totals cannot rebuild, so they are never overwritten.
 
 Usage:
     python manage.py backfill_topic_performance
@@ -14,6 +15,7 @@ Usage:
 """
 from django.core.management.base import BaseCommand
 from django.db.models import Sum, Max
+from django.db.models.functions import Lower
 
 
 class Command(BaseCommand):
@@ -39,19 +41,21 @@ class Command(BaseCommand):
         groups = (
             QuizSession.objects
             .exclude(subject="")
-            .values("user_id", "subject")
+            .values("user_id", key=Lower("subject"))
             .annotate(
+                name=Max("subject"),
                 total_q=Sum("total_questions"),
                 total_correct=Sum("correct_answers"),
                 latest_score=Max("score_percentage"),
             )
         )
 
-        tp_created = tp_updated = sched_created = 0
+        tp_created = sched_created = 0
+        tracked = set(TopicPerformance.objects.values_list("user_id", flat=True))
 
         for row in groups:
             user_id = row["user_id"]
-            topic = row["subject"]
+            topic = row["name"]
             total_q = row["total_q"] or 0
             total_correct = row["total_correct"] or 0
             latest_score = float(row["latest_score"] or 0)
@@ -62,43 +66,35 @@ class Command(BaseCommand):
             accuracy = round(total_correct / total_q * 100, 2)
 
             if dry:
-                self.stdout.write(
-                    f"  user={user_id} topic={topic!r:30s} "
-                    f"{total_correct}/{total_q} = {accuracy}%"
-                )
+                if user_id not in tracked:
+                    self.stdout.write(
+                        f"  user={user_id} topic={topic!r:30s} "
+                        f"{total_correct}/{total_q} = {accuracy}%"
+                    )
                 continue
 
-            # TopicPerformance: always overwrite with full aggregate so re-runs are idempotent
-            _, created = TopicPerformance.objects.update_or_create(
-                user_id=user_id,
-                topic=topic,
-                defaults={
-                    "subject": topic,
-                    "total_questions": total_q,
-                    "correct_answers": total_correct,
-                    "accuracy": accuracy,
-                },
-            )
-            if created:
+            if user_id not in tracked:
+                TopicPerformance.objects.create(
+                    user_id=user_id,
+                    topic=topic,
+                    subject=topic,
+                    total_questions=total_q,
+                    correct_answers=total_correct,
+                    accuracy=accuracy,
+                )
                 tp_created += 1
-            else:
-                tp_updated += 1
 
             # QuizTopicSchedule: only initialise if the row doesn't exist yet.
             # Don't overwrite SM-2 state that was already tracked live.
-            schedule, sched_was_created = QuizTopicSchedule.objects.get_or_create(
-                user_id=user_id,
-                topic=topic,
-                defaults={"subject": topic},
-            )
-            if sched_was_created:
+            if not QuizTopicSchedule.objects.filter(user_id=user_id, topic__iexact=topic).exists():
+                schedule = QuizTopicSchedule.objects.create(user_id=user_id, topic=topic, subject=topic)
                 update_sm2(schedule, score_to_sm2_quality(latest_score))
                 sched_created += 1
 
         if not dry:
             self.stdout.write(
                 self.style.SUCCESS(
-                    f"TopicPerformance: {tp_created} created, {tp_updated} updated\n"
+                    f"TopicPerformance: {tp_created} created\n"
                     f"QuizTopicSchedule: {sched_created} initialised"
                 )
             )
