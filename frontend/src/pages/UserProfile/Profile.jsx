@@ -2,6 +2,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import AppShell from '../../components/AppShell/AppShell';
 import { useAuth } from '../../context/AuthContext';
 import StudyProfileForm from '../../components/StudyProfileForm';
+import EmailChange from '../../components/EmailChange';
 import { useNavigate } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
@@ -171,7 +172,7 @@ const Profile = ({ ShellComponent = AppShell }) => {
               {/* Account info */}
               <div className="db-card">
                 <p className="db-section-label">Account Information</p>
-                <form className="db-form" onSubmit={handleProfileSubmit}>
+                <form id="account-form" className="db-form" onSubmit={handleProfileSubmit}>
                   <div className="db-form-row">
                     <div className="db-field">
                       <label htmlFor="username">Username</label>
@@ -194,22 +195,20 @@ const Profile = ({ ShellComponent = AppShell }) => {
                         type="email"
                         value={form.email}
                         readOnly
-                        aria-describedby="email-locked"
                       />
-                      <span id="email-locked" className="db-feedback">Your email can't be changed.</span>
                     </div>
                   </div>
-
-                  <div className="db-actions">
-                    <button
-                      type="submit"
-                      className="db-btn db-btn-primary"
-                      disabled={saving || !dirty || !formValid}
-                    >
-                      {saving ? 'Saving…' : 'Save Changes'}
-                    </button>
-                  </div>
                 </form>
+                <EmailChange>
+                  <button
+                    type="submit"
+                    form="account-form"
+                    className="db-btn db-btn-primary"
+                    disabled={saving || !dirty || !formValid}
+                  >
+                    {saving ? 'Saving…' : 'Save Changes'}
+                  </button>
+                </EmailChange>
               </div>
 
               <div className="db-card">

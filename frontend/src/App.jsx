@@ -12,6 +12,7 @@ import Signup from "./pages/Signup/Signup";
 import VerifyEmail from "./pages/Auth/VerifyEmail";
 import ForgotPassword from "./pages/Auth/ForgotPassword";
 import ResetPassword from "./pages/Auth/ResetPassword";
+import ConfirmEmailChange from "./pages/Auth/ConfirmEmailChange";
 import Dashboard from "./pages/Dashboards/Dashboard";
 import Onboarding from "./pages/Onboarding/Onboarding";
 import AdminOverview from "./pages/Dashboards/AdminOverview";
@@ -113,6 +114,7 @@ function App() {
             <Route path="/auth/verify-email" element={<VerifyEmail />} />
             <Route path="/auth/forgot-password" element={<ForgotPassword />} />
             <Route path="/auth/reset-password" element={<ResetPassword />} />
+            <Route path="/auth/confirm-email-change" element={<ConfirmEmailChange />} />
 
             <Route path="/auth" element={<Navigate to="/auth/login" replace />} />
             <Route path="/login" element={<Navigate to="/auth/login" replace />} />

@@ -159,6 +159,7 @@ export const AuthProvider = ({ children }) => {
     requestPasswordReset,
     updateProfile,
     saveStudyProfile,
+    setAccount: setUser,
     uploadProfileImage,
     changePassword,
     getUserRole,

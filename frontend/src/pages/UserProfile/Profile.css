@@ -250,3 +250,14 @@
   .db-profile-hero-info p { font-size: 0.8rem; }
 }
 
+.db-email-change {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.db-email-change-row {
+  justify-content: space-between;
+  margin-top: 0;
+}

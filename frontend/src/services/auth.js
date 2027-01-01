@@ -115,6 +115,44 @@ export const authService = {
     }
   },
 
+  // ── Email change ───────────────────────────────────────────────────────────────
+  requestEmailChange: async (email, password) => {
+    try {
+      const response = await authApi.post("/profile/email/", { email, password });
+      localStorage.setItem("user", JSON.stringify(response.data.user));
+      return response.data.user;
+    } catch (err) {
+      throw parseError(err);
+    }
+  },
+
+  cancelEmailChange: async () => {
+    try {
+      const response = await authApi.delete("/profile/email/");
+      localStorage.setItem("user", JSON.stringify(response.data.user));
+      return response.data.user;
+    } catch (err) {
+      throw parseError(err);
+    }
+  },
+
+  resendEmailChange: async () => {
+    try {
+      await authApi.post("/profile/email/resend/");
+    } catch (err) {
+      throw parseError(err);
+    }
+  },
+
+  confirmEmailChange: async (uid, token) => {
+    try {
+      const response = await authApi.post("/auth/confirm-email-change/", { uid, token });
+      return response.data;
+    } catch (err) {
+      throw parseError(err);
+    }
+  },
+
   // ── Email Verification ────────────────────────────────────────────────────
   verifyEmail: async (uid, token) => {
     try {
