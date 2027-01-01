@@ -158,7 +158,7 @@ export default function ClashLobby() {
   }
 
   function handleShare() {
-    const shareUrl = `${DJANGO_ROOT_URL}/clash/share/${code}/`;
+    const shareUrl = `${window.location.origin}/clash/share/${code}/`;
     const hostName = currentUser?.display_name || currentUser?.username || "Someone";
     const subject = room?.subject ? ` on "${room.subject}"` : "";
     const text = `${hostName} is inviting you to a Clash quiz battle${subject}! Join with code ${code} — tap the link to enter directly.`;

@@ -1,8 +1,20 @@
 {
   "rewrites": [
     {
+      "source": "/clash/share/:code",
+      "destination": "https://api.ocasia.live/clash/share/:code/"
+    },
+    {
       "source": "/clash/share/:code/",
-      "destination": "https://lamla-api.onrender.com/clash/share/:code/"
+      "destination": "https://api.ocasia.live/clash/share/:code/"
+    },
+    {
+      "source": "/clash",
+      "destination": "/clash.html"
+    },
+    {
+      "source": "/clash/:path*",
+      "destination": "/clash.html"
     },
     {
       "source": "/(.*)",
