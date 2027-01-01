@@ -180,7 +180,11 @@ async def generate_quiz(
 
 
 async def evaluate_short_answer(question: str, correct_answer: str, user_answer: str) -> dict:
-    """Grade a free-text answer; falls back to exact match if the AI is unavailable."""
+    """Grade a free-text answer.
+
+    If the AI is unavailable, an exact match counts as correct and anything else is
+    left ungraded (``is_correct`` None), since a differently worded answer may be right.
+    """
     if not user_answer.strip():
         return {"is_correct": False, "score": 0.0, "reasoning": "No answer provided."}
 
@@ -201,11 +205,12 @@ async def evaluate_short_answer(question: str, correct_answer: str, user_answer:
         }
     except Exception as exc:
         logger.warning("Short-answer evaluation failed; using exact-match fallback: %s", exc)
-        correct = user_answer.strip().casefold() == correct_answer.strip().casefold()
+        if user_answer.strip().casefold() == correct_answer.strip().casefold():
+            return {"is_correct": True, "score": 1.0, "reasoning": "Exact match (AI evaluation unavailable)."}
         return {
-            "is_correct": correct,
-            "score": 1.0 if correct else 0.0,
-            "reasoning": "Exact-match fallback (AI evaluation unavailable).",
+            "is_correct": None,
+            "score": 0.0,
+            "reasoning": "Not graded: the AI was unavailable. Compare your answer with the correct one.",
         }
 
 
@@ -231,7 +236,6 @@ async def submit_quiz(
     if not all_questions:
         raise ValueError("No questions found in quiz data")
 
-    total_questions = len(all_questions)
     correct_count = 0
     details = []
 
@@ -273,6 +277,9 @@ async def submit_quiz(
             "reasoning": reasoning,
         })
 
+    # Answers that could not be graded count neither for nor against the student.
+    total_questions = sum(detail["is_correct"] is not None for detail in details)
+    ungraded = len(details) - total_questions
     score_percent = round((correct_count / total_questions) * 100, 1) if total_questions else 0.0
     results = {
         "quiz_id": quiz_id,
@@ -281,12 +288,13 @@ async def submit_quiz(
         "source_filename": quiz_data.get("source_filename", ""),
         "score": correct_count,
         "total": total_questions,
+        "ungraded": ungraded,
         "score_percent": score_percent,
         "details": details,
         "submitted_at": datetime.now(),
         "practice": practice,
     }
-    if practice:
+    if practice or not total_questions:
         return results
 
     subject_clean = (quiz_data.get("subject", "General") or "General")[:100]

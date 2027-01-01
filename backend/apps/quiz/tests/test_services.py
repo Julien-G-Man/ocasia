@@ -373,15 +373,15 @@ class EvaluateShortAnswerTests(SimpleTestCase):
 
         self.assertTrue(result["is_correct"])
         self.assertEqual(result["score"], 1.0)
-        self.assertIn("fallback", result["reasoning"])
+        self.assertIn("Exact match", result["reasoning"])
 
     @patch("apps.quiz.services.ai_client.generate_text", new_callable=AsyncMock)
-    async def test_falls_back_to_incorrect_on_mismatch(self, generate_text):
+    async def test_leaves_a_mismatch_ungraded_when_the_ai_is_down(self, generate_text):
         generate_text.side_effect = RuntimeError("provider down")
 
         result = await evaluate_short_answer("Q?", "Photosynthesis", "respiration")
 
-        self.assertFalse(result["is_correct"])
+        self.assertIsNone(result["is_correct"])
         self.assertEqual(result["score"], 0.0)
 
     @patch("apps.quiz.services.ai_client.generate_text", new_callable=AsyncMock)
@@ -409,6 +409,21 @@ class SubmitQuizTests(TestCase):
             user_answers=answers,
             **kwargs,
         )
+
+    @patch("apps.quiz.services.update_quiz_schedule", new_callable=AsyncMock)
+    @patch("apps.quiz.services.update_topic_performance", new_callable=AsyncMock)
+    def test_ungraded_answers_do_not_count(self, update_performance, update_schedule):
+        quiz_data = {
+            "mcq_questions": [{"question": "Q", "options": ["a", "b"], "answer": "A"}],
+            "short_questions": [{"question": "Why?", "answer": "Light"}],
+        }
+
+        with patch("apps.quiz.services.ai_client.generate_text", new_callable=AsyncMock) as generate:
+            generate.side_effect = RuntimeError("provider down")
+            results = self._submit(quiz_data, {"0": "A", "1": "Sunlight"})
+
+        self.assertEqual((results["score"], results["total"], results["ungraded"]), (1, 1, 1))
+        self.assertEqual(results["score_percent"], 100.0)
 
     @patch("apps.quiz.services.update_quiz_schedule", new_callable=AsyncMock)
     @patch("apps.quiz.services.update_topic_performance", new_callable=AsyncMock)

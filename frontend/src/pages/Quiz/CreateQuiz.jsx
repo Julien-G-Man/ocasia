@@ -21,6 +21,9 @@ import {
     faPlay,
 } from '@fortawesome/free-solid-svg-icons';
 
+// Matches MAX_STUDY_CHARS in the backend's quiz service.
+const QUIZ_STUDY_CHARS = 16000;
+
 const CreateQuiz = () => {
     const navigate  = useNavigate();
     const location  = useLocation();
@@ -40,7 +43,7 @@ const CreateQuiz = () => {
     const [numMcq, setNumMcq]           = useState(7);
     const [numShort, setNumShort]       = useState(3);
     const [quizTime, setQuizTime]       = useState(10);
-    const [difficulty, setDifficulty]   = useState('random');
+    const [difficulty, setDifficulty]   = useState('medium');
 
     const [youtubeUrl, setYoutubeUrl]   = useState('');
     const [youtubeLoaded, setYoutubeLoaded] = useState(null); // { title, video_id }
@@ -394,6 +397,13 @@ const CreateQuiz = () => {
                                     </p>
                                 )}
                             </div>
+                        )}
+
+                        {studyText.length > QUIZ_STUDY_CHARS && (
+                            <p className="yt-hint">
+                                Your material is long: the quiz is built from the first {QUIZ_STUDY_CHARS.toLocaleString()} of its {studyText.length.toLocaleString()} characters.
+                                To cover the rest, paste it as a separate quiz.
+                            </p>
                         )}
 
                         {/* Options */}

@@ -98,7 +98,7 @@ All three paths converge at the same `generate/` endpoint once `extractedText` i
 
 1. Frontend submits `quiz_data` + `user_answers` to `/api/quiz/submit/`.
 2. `services.submit_quiz()` evaluates MCQ by letter comparison.
-3. Short answers are LLM-evaluated by `services.evaluate_short_answer()` with exact-match fallback.
+3. Short answers are LLM-evaluated by `services.evaluate_short_answer()`. If the AI is unavailable, an exact match counts as correct and anything else is left ungraded: it is not counted for or against the student. Quizzes are built from the first 16,000 characters of the material, and the create page says so when more is supplied.
 4. The session is persisted as `QuizSession`, caches are busted, and `TopicPerformance`/`QuizTopicSchedule` are updated.
 5. Result payload is returned to the frontend.
 
@@ -123,8 +123,8 @@ Quizzes can also be generated directly from the AI Tutor chat without navigating
 4. A **Start Quiz** card replaces the form; clicking it navigates to `/quiz/play`.
 
 The generated quiz card is persisted as a `__QUIZ__:` tutor message so it reappears when the user returns to that conversation. Difficulty is picked automatically:
-- Topic accuracy < 60% → hard; 60–79% → medium; ≥ 80% → hard (challenge mode)
-- No topic history: overall avg ≥ 80% → hard; ≥ 60% → medium; else → easy
+- Topic accuracy ≥ 80% → hard; otherwise medium, so weak topics build up from medium
+- No topic history: overall avg ≥ 80% → hard; else → medium. Quizzes are never made easy automatically.
 
 See [AGENT_IMPLEMENTATION.md § 17](../architecture-design/AGENT_IMPLEMENTATION.md) for the full two-phase flow.
 
