@@ -15,12 +15,12 @@ def history(average, topics=()):
 
 class QuizDifficultyTests(SimpleTestCase):
     def test_uses_topic_accuracy_first(self):
-        for accuracy, expected in ((40, "hard"), (70, "medium"), (90, "hard")):
+        for accuracy, expected in ((40, "medium"), (70, "medium"), (90, "hard")):
             with self.subTest(accuracy=accuracy), patch(LOAD, return_value=history(10, [("Cells", accuracy, 8)])):
                 self.assertEqual(quiz_difficulty_for(1, "cells and tissues"), expected)
 
     def test_falls_back_to_average_score(self):
-        for average, expected in ((40, "easy"), (70, "medium"), (90, "hard")):
+        for average, expected in ((40, "medium"), (70, "medium"), (90, "hard")):
             with self.subTest(average=average), patch(LOAD, return_value=history(average)):
                 self.assertEqual(quiz_difficulty_for(1, "Optics"), expected)
 

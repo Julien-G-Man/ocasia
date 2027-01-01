@@ -84,13 +84,10 @@ def quiz_difficulty_for(user_id: int, topic: str) -> str:
     for name, accuracy, _questions in performance["all_topics"]:
         name = name.lower()
         if name in topic or topic in name:
-            # Weak and strong topics both get harder practice.
-            return "medium" if 60 <= accuracy < 80 else "hard"
+            # Weak topics start at medium and build up.
+            return "hard" if accuracy >= 80 else "medium"
 
-    average = performance["avg_score"]
-    if average >= 80:
-        return "hard"
-    return "medium" if average >= 60 else "easy"
+    return "hard" if performance["avg_score"] >= 80 else "medium"
 
 
 async def get_user_performance(user_id: int | None = None) -> dict:

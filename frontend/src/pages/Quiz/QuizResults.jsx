@@ -26,7 +26,7 @@ const downloadAsText = (results) => {
         content += `Q${idx + 1}. ${detail.question}\n`;
         content += `Your Answer: ${detail.user_answer_display || detail.user_answer || '(Unanswered)'}\n`;
         content += `Correct Answer: ${detail.correct_answer_display || detail.correct_answer}\n`;
-        content += `Status: ${detail.is_correct ? 'CORRECT' : 'INCORRECT'}\n`;
+        content += `Status: ${detail.is_correct === null ? 'NOT GRADED' : detail.is_correct ? 'CORRECT' : 'INCORRECT'}\n`;
         if (detail.reasoning) content += `Evaluation: ${detail.reasoning}\n`;
         if (detail.explanation) content += `Explanation: ${detail.explanation}\n`;
         content += '\n';
@@ -244,7 +244,7 @@ const QuizResults = ({ user }) => {
                                 key={idx}
                                 className={[
                                     'results-review-item',
-                                    detail.is_correct ? 'is-correct' : detail.user_answer ? 'is-incorrect' : 'is-unanswered',
+                                    detail.is_correct ? 'is-correct' : detail.is_correct === null || !detail.user_answer ? 'is-unanswered' : 'is-incorrect',
                                 ].join(' ')}
                             >
                                 <div className="results-question-head">

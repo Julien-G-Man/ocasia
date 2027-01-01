@@ -84,7 +84,7 @@ Retrieve the authenticated user's personal statistics.
 }
 ```
 
-`weak_areas` — up to 3 lowest-accuracy topics for the user (min 3 questions attempted). Empty array if the user has no qualifying topic history. Drives the weak areas card on the dashboard overview and the tutor performance injection.
+`weak_areas` — up to 3 topics with at least 3 graded questions, accuracy below 70% and practice in the last 60 days, weakest first. Empty if none qualify. Drives the weak areas card on the dashboard overview.
 
 **Security:**
 - Requires authentication.

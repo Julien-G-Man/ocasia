@@ -373,15 +373,15 @@ class EvaluateShortAnswerTests(SimpleTestCase):
 
         self.assertTrue(result["is_correct"])
         self.assertEqual(result["score"], 1.0)
-        self.assertIn("fallback", result["reasoning"])
+        self.assertIn("Exact match", result["reasoning"])
 
     @patch("apps.quiz.services.ai_client.generate_text", new_callable=AsyncMock)
-    async def test_falls_back_to_incorrect_on_mismatch(self, generate_text):
+    async def test_leaves_a_mismatch_ungraded_when_the_ai_is_down(self, generate_text):
         generate_text.side_effect = RuntimeError("provider down")
 
         result = await evaluate_short_answer("Q?", "Photosynthesis", "respiration")
 
-        self.assertFalse(result["is_correct"])
+        self.assertIsNone(result["is_correct"])
         self.assertEqual(result["score"], 0.0)
 
     @patch("apps.quiz.services.ai_client.generate_text", new_callable=AsyncMock)
@@ -672,9 +672,17 @@ class QuizWeakAreasServiceTests(TestCase):
         result = list_weak_areas(self.user)
 
         self.assertEqual(
-            [item["topic"] for item in result["weak_areas"]], ["Weak", "Strong"]
+            [item["topic"] for item in result["weak_areas"]], ["Weak"]
         )
         self.assertEqual(result["weak_areas"][0]["accuracy"], 20.0)
+
+    def test_drops_topics_not_practised_lately(self):
+        TopicPerformance.objects.create(
+            user=self.user, topic="Old", subject="Old", total_questions=5, accuracy=20
+        )
+        TopicPerformance.objects.update(last_attempted=timezone.now() - timedelta(days=61))
+
+        self.assertEqual(list_weak_areas(self.user)["weak_areas"], [])
 
     def test_caps_at_five(self):
         for index in range(6):

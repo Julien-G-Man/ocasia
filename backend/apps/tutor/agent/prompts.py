@@ -48,7 +48,7 @@ def build_tutor_system_prompt(user_stats: dict | None = None) -> str:
         topics = user_stats.get("all_topics", [])
         if topics:
             sections.append("Topics (weakest first): " + ", ".join(
-                f"{topic} ({accuracy}%, {count} questions)" for topic, accuracy, count in topics
+                f"{topic} ({accuracy}%, {count} questions)" for topic, accuracy, count in topics[:15]
             ))
         due = user_stats.get("due_topics", [])
         if due:

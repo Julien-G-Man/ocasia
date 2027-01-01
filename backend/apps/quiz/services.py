@@ -14,14 +14,14 @@ from django.utils import timezone
 
 from apps.core.ai_engine import ai_client
 from apps.core.ai_engine.utils import _coerce_text, _extract_json_substring
-from apps.quiz.models import QuizSession, QuizTopicSchedule, TopicPerformance
+from apps.quiz.models import QuizSession, QuizTopicSchedule
 from apps.quiz.prompts import (
     build_quiz_prompt,
     build_repair_prompt,
     build_short_answer_prompt,
 )
 from apps.quiz.utils.latency import record_ai_latency
-from apps.quiz.utils.scheduling import update_quiz_schedule, update_topic_performance
+from apps.quiz.utils.scheduling import update_quiz_schedule, update_topic_performance, weak_topics
 from apps.quiz.utils.scoring import format_mcq_answer
 
 logger = logging.getLogger(__name__)
@@ -62,6 +62,22 @@ def _parse_response(raw):
     return None
 
 
+def _topic(question: dict) -> str:
+    return " ".join(str(question.get("topic") or "").split())[:100]
+
+
+def _topic_scores(questions: list, details: list, subject: str) -> dict:
+    """{topic: [correct, graded]}; questions without a topic count towards the subject."""
+    scores = {}
+    for question, detail in zip(questions, details):
+        if detail["is_correct"] is None:
+            continue
+        score = scores.setdefault(_topic(question) or subject, [0, 0])
+        score[0] += bool(detail["is_correct"])
+        score[1] += 1
+    return scores
+
+
 def _normalize_questions(data: dict, *, subject: str, difficulty: str, study_text: str,
                          num_mcq: int, num_short: int) -> dict:
     mcq_source = data.get("mcq_questions", [])
@@ -87,6 +103,7 @@ def _normalize_questions(data: dict, *, subject: str, difficulty: str, study_tex
                 "options": [str(option).strip() for option in options],
                 "answer": answer,
                 "explanation": str(item.get("explanation") or "").strip(),
+                "topic": _topic(item),
             })
 
     short = []
@@ -102,6 +119,7 @@ def _normalize_questions(data: dict, *, subject: str, difficulty: str, study_tex
                 "options": [],
                 "answer": answer,
                 "explanation": str(item.get("explanation") or "").strip(),
+                "topic": _topic(item),
             })
 
     mcq, short = mcq[:num_mcq], short[:num_short]
@@ -180,7 +198,11 @@ async def generate_quiz(
 
 
 async def evaluate_short_answer(question: str, correct_answer: str, user_answer: str) -> dict:
-    """Grade a free-text answer; falls back to exact match if the AI is unavailable."""
+    """Grade a free-text answer.
+
+    If the AI is unavailable, an exact match counts as correct and anything else is
+    left ungraded (``is_correct`` None), since a differently worded answer may be right.
+    """
     if not user_answer.strip():
         return {"is_correct": False, "score": 0.0, "reasoning": "No answer provided."}
 
@@ -201,11 +223,12 @@ async def evaluate_short_answer(question: str, correct_answer: str, user_answer:
         }
     except Exception as exc:
         logger.warning("Short-answer evaluation failed; using exact-match fallback: %s", exc)
-        correct = user_answer.strip().casefold() == correct_answer.strip().casefold()
+        if user_answer.strip().casefold() == correct_answer.strip().casefold():
+            return {"is_correct": True, "score": 1.0, "reasoning": "Exact match (AI evaluation unavailable)."}
         return {
-            "is_correct": correct,
-            "score": 1.0 if correct else 0.0,
-            "reasoning": "Exact-match fallback (AI evaluation unavailable).",
+            "is_correct": None,
+            "score": 0.0,
+            "reasoning": "Not graded: the AI was unavailable. Compare your answer with the correct one.",
         }
 
 
@@ -231,7 +254,6 @@ async def submit_quiz(
     if not all_questions:
         raise ValueError("No questions found in quiz data")
 
-    total_questions = len(all_questions)
     correct_count = 0
     details = []
 
@@ -273,6 +295,9 @@ async def submit_quiz(
             "reasoning": reasoning,
         })
 
+    # Answers that could not be graded count neither for nor against the student.
+    total_questions = sum(detail["is_correct"] is not None for detail in details)
+    ungraded = len(details) - total_questions
     score_percent = round((correct_count / total_questions) * 100, 1) if total_questions else 0.0
     results = {
         "quiz_id": quiz_id,
@@ -281,6 +306,7 @@ async def submit_quiz(
         "source_filename": quiz_data.get("source_filename", ""),
         "score": correct_count,
         "total": total_questions,
+        "ungraded": ungraded,
         "score_percent": score_percent,
         "details": details,
         "submitted_at": datetime.now(),
@@ -312,7 +338,8 @@ async def submit_quiz(
     )
 
     try:
-        await update_topic_performance(user, subject_clean, correct_count, total_questions)
+        for topic, (correct, graded) in _topic_scores(all_questions, details, subject_clean).items():
+            await update_topic_performance(user, topic, correct, graded, subject=subject_clean)
     except Exception as exc:
         logger.warning("TopicPerformance update failed: %s", exc)
 
@@ -363,10 +390,7 @@ def list_weak_areas(user) -> dict:
     if cached is not None:
         return cached
 
-    weak = TopicPerformance.objects.filter(
-        user=user,
-        total_questions__gte=3,
-    ).order_by("accuracy")[:5]
+    weak = weak_topics(user)[:5]
     result = {
         "weak_areas": [
             {
