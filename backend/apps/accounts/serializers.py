@@ -24,6 +24,13 @@ def user_to_dict(user):
         "profile_image":     user.profile_image,
         "is_donor":          user.is_donor,
         "date_joined":       user.date_joined.isoformat(),
+        "study_level":       user.study_level,
+        "university":        user.university,
+        "programme":         user.programme,
+        "year_level":        user.year_level,
+        "graduation_year":   user.graduation_year,
+        "needs_onboarding":  user.onboarded_at is None and not user.is_admin,
+        "has_password":      user.has_usable_password(),
     }
 
 
@@ -171,6 +178,71 @@ class UpdateProfileSerializer(serializers.Serializer):
             instance.email_verified_at = None
             instance.google_sub = None  # that Google account belonged to the old address
         instance.save()
+        return instance
+
+
+# ── Study details ─────────────────────────────────────────────────────────────
+
+class StudyProfileSerializer(serializers.Serializer):
+    """The study step after sign-up: fill it in, or skip it."""
+    skip        = serializers.BooleanField(default=False)
+    username    = serializers.CharField(min_length=3, max_length=50, required=False)
+    study_level = serializers.ChoiceField(choices=User.StudyLevel.choices, required=False)
+    university  = serializers.CharField(max_length=150, required=False, allow_blank=True)
+    programme   = serializers.CharField(max_length=150, required=False, allow_blank=True)
+    year_level  = serializers.ChoiceField(choices=[100, 200, 300, 400, 500, 600], required=False)
+    graduation_year = serializers.IntegerField(required=False)
+
+    def validate_username(self, value):
+        if User.objects.filter(username__iexact=value).exclude(pk=self.instance.pk).exists():
+            raise serializers.ValidationError("This username is already taken.")
+        return value
+
+    def validate(self, data):
+        if data["skip"]:
+            return data
+        level = data.get("study_level")
+        if not level:
+            raise serializers.ValidationError({"study_level": "Choose your level."})
+
+        # "Computer   Science" and "Computer Science" are one programme.
+        for field in ("university", "programme"):
+            data[field] = " ".join(data.get(field, "").split())
+
+        if level == User.StudyLevel.HIGH_SCHOOL:
+            data["university"] = data["programme"] = ""
+        else:
+            missing = {f: "This field is required." for f in ("university", "programme") if not data[f]}
+            if level == User.StudyLevel.UNDERGRADUATE:
+                for field in ("year_level", "graduation_year"):
+                    if field not in data:
+                        missing[field] = "This field is required."
+            if missing:
+                raise serializers.ValidationError(missing)
+            if level == User.StudyLevel.UNDERGRADUATE:
+                # Level 300 graduating after next year means a four-year programme.
+                years = data["year_level"] // 100 + data["graduation_year"] - User.academic_year() - 1
+                if not data["year_level"] // 100 <= years <= 7:
+                    raise serializers.ValidationError(
+                        {"graduation_year": "That graduation year does not fit your level."}
+                    )
+                data["programme_years"] = years
+        return data
+
+    def update(self, instance, validated_data):
+        if not validated_data["skip"]:
+            instance.username = validated_data.get("username", instance.username)
+            instance.study_level = validated_data["study_level"]
+            instance.university = validated_data["university"]
+            instance.programme = validated_data["programme"]
+            undergraduate = instance.study_level == User.StudyLevel.UNDERGRADUATE
+            instance.graduation_year = validated_data["graduation_year"] if undergraduate else None
+            instance.programme_years = validated_data["programme_years"] if undergraduate else None
+        instance.onboarded_at = instance.onboarded_at or timezone.now()
+        instance.save(update_fields=[
+            "username", "study_level", "university", "programme",
+            "graduation_year", "programme_years", "onboarded_at",
+        ])
         return instance
 
 

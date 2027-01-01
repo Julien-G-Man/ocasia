@@ -72,6 +72,21 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     is_donor = models.BooleanField(default=False)
 
+    # Study details, self-reported: never use them to decide access.
+    class StudyLevel(models.TextChoices):
+        HIGH_SCHOOL = "high_school", "High school"
+        UNDERGRADUATE = "undergraduate", "Undergraduate"
+        POSTGRADUATE = "postgraduate", "Postgraduate"
+
+    study_level = models.CharField(max_length=20, choices=StudyLevel.choices, blank=True)
+    university  = models.CharField(max_length=150, blank=True)
+    programme   = models.CharField(max_length=150, blank=True)
+    # Undergraduates only. Together they give the current level, which moves up each year.
+    graduation_year = models.PositiveSmallIntegerField(null=True, blank=True)
+    programme_years = models.PositiveSmallIntegerField(null=True, blank=True)
+    # Set when the student has filled in or skipped the study step.
+    onboarded_at = models.DateTimeField(null=True, blank=True)
+
     last_login_ip = models.GenericIPAddressField(null=True, blank=True)
 
     date_joined = models.DateTimeField(default=timezone.now)
@@ -86,6 +101,20 @@ class User(AbstractBaseUser, PermissionsMixin):
         verbose_name        = "User"
         verbose_name_plural = "Users"
         ordering            = ["-date_joined"]
+
+    @staticmethod
+    def academic_year():
+        """The calendar year the current academic year began (September)."""
+        today = timezone.now()
+        return today.year if today.month >= 9 else today.year - 1
+
+    @property
+    def year_level(self):
+        """100, 200 ... 600 for undergraduates, otherwise None."""
+        if self.study_level != self.StudyLevel.UNDERGRADUATE or not self.graduation_year:
+            return None
+        years_after_this_one = self.graduation_year - self.academic_year() - 1
+        return min(max(self.programme_years - years_after_this_one, 1), self.programme_years) * 100
 
     def __str__(self):
         return f"{self.username} <{self.email}>"

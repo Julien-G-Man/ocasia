@@ -17,6 +17,7 @@ from .serializers import (
     VerifyEmailSerializer,
     ResendVerificationSerializer,
     UpdateProfileSerializer,
+    StudyProfileSerializer,
     ChangePasswordSerializer,
     RequestPasswordResetSerializer,
     ConfirmPasswordResetSerializer,
@@ -227,6 +228,18 @@ class UpdateProfileView(APIView):
         if user.email != old_email:
             _send_in_background(send_verification_email, user)
         logger.info("Profile updated: %s", user.email)
+        return Response({"user": user_to_dict(user)}, status=status.HTTP_200_OK)
+
+
+class StudyProfileView(APIView):
+    """POST /api/profile/study/ - save or skip the study step."""
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        serializer = StudyProfileSerializer(instance=request.user, data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        user = serializer.save()
         return Response({"user": user_to_dict(user)}, status=status.HTTP_200_OK)
 
 
