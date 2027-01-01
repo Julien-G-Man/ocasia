@@ -98,6 +98,23 @@ export const authService = {
     }
   },
 
+  // ── Study details ──────────────────────────────────────────────────────────
+  fetchMe: async () => {
+    const response = await authApi.get("/auth/me/");
+    localStorage.setItem("user", JSON.stringify(response.data.user));
+    return response.data.user;
+  },
+
+  saveStudyProfile: async (details) => {
+    try {
+      const response = await authApi.post("/profile/study/", details);
+      localStorage.setItem("user", JSON.stringify(response.data.user));
+      return response.data.user;
+    } catch (err) {
+      throw parseError(err);
+    }
+  },
+
   // ── Email Verification ────────────────────────────────────────────────────
   verifyEmail: async (uid, token) => {
     try {

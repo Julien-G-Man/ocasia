@@ -13,6 +13,7 @@ import VerifyEmail from "./pages/Auth/VerifyEmail";
 import ForgotPassword from "./pages/Auth/ForgotPassword";
 import ResetPassword from "./pages/Auth/ResetPassword";
 import Dashboard from "./pages/Dashboards/Dashboard";
+import Onboarding from "./pages/Onboarding/Onboarding";
 import AdminOverview from "./pages/Dashboards/AdminOverview";
 import AdminUsers from "./pages/Dashboards/AdminUsers";
 import AdminContent from "./pages/Dashboards/AdminContent";
@@ -118,6 +119,7 @@ function App() {
             <Route path="/signup" element={<Navigate to="/auth/signup" replace />} />
             <Route path="/verify-email" element={<Navigate to="/auth/verify-email" replace />} />
 
+            <Route path="/onboarding" element={<ProtectedRoute><Onboarding /></ProtectedRoute>} />
             <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
             <Route path="/admin-dashboard" element={<Navigate to="/admin-dashboard/overview" replace />} />
             <Route path="/admin-dashboard/overview" element={<ProtectedRoute requireAdmin><AdminOverview /></ProtectedRoute>} />
