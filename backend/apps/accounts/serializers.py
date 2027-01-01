@@ -152,13 +152,8 @@ class ResendVerificationSerializer(serializers.Serializer):
 
 class UpdateProfileSerializer(serializers.Serializer):
     username = serializers.CharField(min_length=3, max_length=50, required=False, allow_blank=False)
-    email    = serializers.EmailField(max_length=254, required=False)
 
-    def validate_email(self, value):
-        value = value.strip().lower()
-        if User.objects.filter(email=value).exclude(pk=self.context["request"].user.pk).exists():
-            raise serializers.ValidationError("This email is already in use.")
-        return value
+    # The email address is locked: there is deliberately no field for it here.
 
     def validate_username(self, value):
         value = value.strip()
@@ -170,13 +165,6 @@ class UpdateProfileSerializer(serializers.Serializer):
 
     def update(self, instance, validated_data):
         instance.username = validated_data.get("username", instance.username)
-        email = validated_data.get("email", instance.email)
-        if email != instance.email:
-            # A new address has not been proved yet.
-            instance.email = email
-            instance.is_email_verified = False
-            instance.email_verified_at = None
-            instance.google_sub = None  # that Google account belonged to the old address
         instance.save()
         return instance
 

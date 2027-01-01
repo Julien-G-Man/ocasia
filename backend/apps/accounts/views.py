@@ -210,7 +210,7 @@ class ProfileView(APIView):
 
 
 class UpdateProfileView(APIView):
-    """POST /api/auth/update-profile/ - update username and/or email."""
+    """POST /api/auth/update-profile/ - update the username."""
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
@@ -223,10 +223,7 @@ class UpdateProfileView(APIView):
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-        old_email = request.user.email
         user = serializer.save()
-        if user.email != old_email:
-            _send_in_background(send_verification_email, user)
         logger.info("Profile updated: %s", user.email)
         return Response({"user": user_to_dict(user)}, status=status.HTTP_200_OK)
 

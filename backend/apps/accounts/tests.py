@@ -109,21 +109,20 @@ class EmailVerificationTests(APITestCase):
         self.assertEqual(set(response.data), {"detail"})
         send.assert_called_once()
 
-    def test_changing_email_needs_the_new_address_verified(self, send):
+    def test_profile_update_changes_the_username_but_never_the_email(self, send):
         token = self.signup().data["token"]
         self.client.credentials(HTTP_AUTHORIZATION=f"Token {token}")
-        old_link = self.emailed_params(send)
-        self.client.post("/api/auth/verify-email/", old_link)
-
+        self.client.post("/api/auth/verify-email/", self.emailed_params(send))
         send.reset_mock()
-        self.client.post("/api/profile/update-profile/", {"username": "kofi2"})
-        send.assert_not_called()
-        self.assertTrue(User.objects.get(username="kofi2").is_email_verified)
 
-        response = self.client.post("/api/profile/update-profile/", {"email": "new@example.com"})
-        self.assertFalse(response.data["user"]["is_email_verified"])
-        self.assertEqual(send.call_args.kwargs["to_email"], "new@example.com")
-        self.assertEqual(self.client.post("/api/auth/verify-email/", old_link).status_code, 400)
+        response = self.client.post(
+            "/api/profile/update-profile/", {"username": "kofi2", "email": "new@example.com"})
+
+        self.assertEqual(response.status_code, 200)
+        user = User.objects.get(username="kofi2")
+        self.assertNotEqual(user.email, "new@example.com")
+        self.assertTrue(user.is_email_verified)
+        send.assert_not_called()
 
 
 @override_settings(SECURE_SSL_REDIRECT=False)
@@ -176,15 +175,6 @@ class GoogleAuthTests(APITestCase):
 
         self.assertEqual(self.google("ama@gmail.example", sub="google-2").status_code, 401)
         self.assertEqual(self.google("kofi@gmail.example", sub="google-3", email_verified=False).status_code, 401)
-
-    def test_changing_email_drops_the_google_link(self):
-        token = self.google("ama@gmail.example").data["token"]
-        self.client.credentials(HTTP_AUTHORIZATION=f"Token {token}")
-
-        with mock.patch("apps.accounts.views._send_in_background"):
-            self.client.post("/api/profile/update-profile/", {"email": "new@example.com"})
-
-        self.assertIsNone(User.objects.get(email="new@example.com").google_sub)
 
 
 STUDY_URL = "/api/profile/study/"
