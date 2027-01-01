@@ -87,11 +87,13 @@ const Onboarding = () => {
     const leave = () => navigate(location.state?.from || '/dashboard', { replace: true });
 
     const skip = async () => {
+        setSaving(true);
         try {
             await saveStudyProfile({ skip: true });
             leave();
         } catch {
             setError('Could not skip just now. Please try again.');
+            setSaving(false);
         }
     };
 
@@ -143,7 +145,7 @@ const Onboarding = () => {
                         ))}
                     </ol>
                 )}
-                {!done && <button type="button" className="ob-skip" onClick={skip}>Skip for now</button>}
+                {!done && <button type="button" className="ob-skip" onClick={skip} disabled={saving}>Skip for now</button>}
             </header>
 
             {done ? (
@@ -175,7 +177,8 @@ const Onboarding = () => {
                                         </div>
                                         <h2>Graduating in</h2>
                                         <div className="ob-chips">
-                                            {[0, 1, 2, 3, 4, 5, 6].map((n) =>
+                                            {/* Programmes run six years at most. */}
+                                            {Array.from({ length: 7 - (yearLevel || 100) / 100 }, (_, n) =>
                                                 chip(graduationYear === firstYear + n, firstYear + n,
                                                     () => setChosenYear(firstYear + n)))}
                                         </div>

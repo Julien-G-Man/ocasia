@@ -273,7 +273,7 @@ const Signup = () => {
                   <FontAwesomeIcon icon={showPassword ? faEyeSlash : faEye} />
                 </button>
               </div>
-              <div className="auth-strength" aria-hidden="true">
+              <div className="auth-strength" role="img" aria-label={`Password strength: ${strength} of 4`}>
                 {[1, 2, 3, 4].map((n) => <span key={n} className={n <= strength ? 'is-on' : ''} />)}
               </div>
               <p className={`auth-hint ${validations.passwordLength ? 'auth-hint--valid' : ''}`}>

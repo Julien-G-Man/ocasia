@@ -211,14 +211,22 @@ class StudyProfileSerializer(serializers.Serializer):
             if missing:
                 raise serializers.ValidationError(missing)
             if level == User.StudyLevel.UNDERGRADUATE:
-                # Level 300 graduating after next year means a four-year programme.
-                years = data["year_level"] // 100 + data["graduation_year"] - User.academic_year() - 1
-                if not data["year_level"] // 100 <= years <= 7:
-                    raise serializers.ValidationError(
-                        {"graduation_year": "That graduation year does not fit your level."}
-                    )
-                data["programme_years"] = years
+                data["programme_years"] = self._programme_years(data["year_level"], data["graduation_year"])
         return data
+
+    def _programme_years(self, year_level, graduation_year):
+        # Saved details stay valid after the graduation year has passed.
+        saved = self.instance
+        if (year_level, graduation_year) == (saved.year_level, saved.graduation_year):
+            return saved.programme_years
+        # Level 300 graduating after next year means a four-year programme.
+        years = year_level // 100 + graduation_year - User.academic_year() - 1
+        # Six at most, as there is no level above 600.
+        if not year_level // 100 <= years <= 6:
+            raise serializers.ValidationError(
+                {"graduation_year": "That graduation year does not fit your level."}
+            )
+        return years
 
     def update(self, instance, validated_data):
         if not validated_data["skip"]:
@@ -230,10 +238,12 @@ class StudyProfileSerializer(serializers.Serializer):
             instance.graduation_year = validated_data["graduation_year"] if undergraduate else None
             instance.programme_years = validated_data["programme_years"] if undergraduate else None
         instance.onboarded_at = instance.onboarded_at or timezone.now()
-        instance.save(update_fields=[
-            "username", "study_level", "university", "programme",
-            "graduation_year", "programme_years", "onboarded_at",
-        ])
+        # A skip writes only the marker, so it can't undo details saved meanwhile.
+        fields = ["onboarded_at"]
+        if not validated_data["skip"]:
+            fields += ["username", "study_level", "university", "programme",
+                       "graduation_year", "programme_years"]
+        instance.save(update_fields=fields)
         return instance
 
 
