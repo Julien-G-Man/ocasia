@@ -106,7 +106,7 @@ class MaterialUploadView(APIView):
         )
 
         _bust_mat_cache()
-        logger.info('Material "%s" uploaded by %s', material.title, request.user.email)
+        logger.info('Material "%s" (file=%r) uploaded by %s', material.title, file.name, request.user.email)
         return Response(MaterialSerializer(material).data, status=201)
 
 
@@ -179,6 +179,7 @@ class MaterialExtractView(APIView):
                 status=400,
             )
 
+        logger.info('Extracting text from library material %s: file=%r', material_id, material.original_filename)
         file_bytes = None
         candidate_urls = _cloudinary_candidate_urls(material.file_url, material.original_filename)
 
@@ -213,11 +214,13 @@ class MaterialExtractView(APIView):
 
         text = _extract_pdf_text(file_bytes)
         if not text:
+            logger.warning('No text found in material %s: file=%r', material_id, material.original_filename)
             return Response(
                 {'detail': 'Could not extract text. The PDF may be image-based or scanned.'},
                 status=422,
             )
 
+        logger.info('Extracted %d characters from material %s', len(text), material_id)
         return Response({
             'text':    text[:50000],
             'subject': SUBJECT_LABEL_MAP.get(material.subject, material.subject),

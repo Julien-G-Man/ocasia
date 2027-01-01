@@ -47,6 +47,8 @@ class ClashService:
                 f"Cover varied subtopics so players with different preparation levels all encounter something familiar."
             )
 
+        logger.info("Clash: generating %d %s questions on %r for %s",
+                    num_questions, difficulty, subject, self.user.email)
         try:
             quiz_data = async_to_sync(_generate_with_timeout)(
                 subject=subject,
@@ -78,8 +80,8 @@ class ClashService:
             room=room, user=self.user, display_name=self.user.username, is_host=True
         )
 
-        logger.info("Clash room %s created by %s (%d questions)",
-                    room.room_code, self.user.username, len(questions))
+        logger.info("Clash room %s created by %s: subject=%r, %d questions",
+                    room.room_code, self.user.email, subject, len(questions))
         return _room_summary(room)
 
     def join_room(self, room_code: str) -> dict:
@@ -98,6 +100,8 @@ class ClashService:
             participant = ClashParticipant.objects.create(
                 room=room, user=self.user, display_name=self.user.username, is_host=False
             )
+            logger.info("Clash room %s joined by %s (%d players)",
+                        room.room_code, self.user.email, room.participants.count())
 
         return {**_room_summary(room), "is_host": participant.is_host}
 

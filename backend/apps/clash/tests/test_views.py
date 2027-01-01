@@ -60,6 +60,14 @@ class ClashViewTests(TestCase):
         self.assertFalse(first.json()["is_host"])
         self.assertEqual(self.room.participants.count(), 2)
 
+    def test_joins_and_refusals_are_logged_with_the_email(self):
+        with self.assertLogs("apps.clash", "INFO") as logs:
+            self._join(self.guest)
+            self._join(self.guest, "NOPE00")
+
+        self.assertIn(f"{self.room.room_code} joined by guest@example.com (2 players)", logs.output[0])
+        self.assertIn("refused (404) for guest@example.com", logs.output[1])
+
     def test_join_refusals(self):
         self.assertEqual(self._join(self.guest, "NOPE00").status_code, 404)
         self.assertEqual(

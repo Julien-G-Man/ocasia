@@ -1,5 +1,7 @@
 """Clash API views — HTTP handling only; business logic and database access live in ``services``."""
 
+import logging
+
 from django.conf import settings
 from django.utils.html import escape as html_escape
 from rest_framework import status
@@ -12,6 +14,8 @@ from rest_framework.views import APIView
 from apps.clash.serializers import CreateClashSerializer, JoinClashSerializer
 from apps.clash.services import ClashError, ClashService
 from apps.core.ai_limits import AIGenerateThrottle
+
+logger = logging.getLogger(__name__)
 
 
 class IsClashAdmin(BasePermission):
@@ -26,6 +30,8 @@ class ClashAPIView(APIView):
 
     def handle_exception(self, exc):
         if isinstance(exc, ClashError):
+            logger.info("Clash request refused (%s) for %s: %s",
+                        exc.status_code, self.request.user.email, exc.detail)
             return Response({"detail": exc.detail}, status=exc.status_code)
         return super().handle_exception(exc)
 

@@ -146,6 +146,7 @@ class ClashConsumer(AsyncJsonWebsocketConsumer):
             return
         self.room = await sync_to_async(ClashRoom.objects.get)(pk=self.room.pk)
 
+        logger.info("Clash room %s started by %s", self.room_code, self.user.email)
         await self._init_game_state()
 
         await self.channel_layer.group_send(self.group_name, {
@@ -294,6 +295,7 @@ class ClashConsumer(AsyncJsonWebsocketConsumer):
         self.room.status = ClashRoom.FINISHED
         self.room.finished_at = timezone.now()
         await sync_to_async(self.room.save)()
+        logger.info("Clash room %s finished (%d players)", self.room_code, len(ranking))
 
         await self.channel_layer.group_send(self.group_name, {
             'type': 'clash.game_finished',

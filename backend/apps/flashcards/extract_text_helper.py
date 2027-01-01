@@ -80,6 +80,7 @@ async def ajax_extract_text(request):
     if file.size > max_size:
         return JsonResponse({'error': 'File too large (max 10MB)'}, status=400)
 
+    logger.info("Extracting text for flashcards: file=%r size=%d bytes", file.name, file.size)
     try:
         import asyncio
         
@@ -130,6 +131,7 @@ async def ajax_extract_text(request):
         text = await asyncio.to_thread(extract_text_sync)
         
         if not text:
+            logger.warning("No text found: file=%r", file.name)
             return JsonResponse({'error': 'No text could be extracted from the file.'}, status=400)
         
         # Performance truncation 
@@ -145,5 +147,5 @@ async def ajax_extract_text(request):
         logger.warning(f"Unsupported file format: {str(e)}")
         return JsonResponse({'error': str(e)}, status=400)
     except Exception as e:
-        logger.error(f"Extraction Error: {str(e)}", exc_info=True)
+        logger.error("Text extraction failed: file=%r error=%s", file.name, e, exc_info=True)
         return JsonResponse({'error': 'Failed to extract text from file. Please try a different file.'}, status=500)

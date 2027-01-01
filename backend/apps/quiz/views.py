@@ -172,18 +172,21 @@ class QuizExtractTextView(APIView):
         if file.size > MAX_UPLOAD_BYTES:
             return Response({"error": "File too large (max 10MB)"}, status=status.HTTP_400_BAD_REQUEST)
 
+        logger.info("Extracting text: file=%r size=%d bytes user=%s", file.name, file.size, request.user.email)
         try:
             text = extract_file_text(file)
         except ValueError as exc:
+            logger.info("Extraction refused: file=%r reason=%s", file.name, exc)
             return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         except Exception:
-            logger.exception("Text extraction failed")
+            logger.exception("Text extraction failed: file=%r user=%s", file.name, request.user.email)
             return Response(
                 {"error": "Failed to extract text from file. Please try a different file."},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
         if not text:
+            logger.warning("No text found: file=%r user=%s", file.name, request.user.email)
             return Response(
                 {
                     "error": (
@@ -195,6 +198,7 @@ class QuizExtractTextView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        logger.info("Extracted %d characters: file=%r user=%s", len(text), file.name, request.user.email)
         if len(text) > MAX_STUDY_TEXT:
             text = text[: MAX_STUDY_TEXT - 100] + "... [truncated]"
 
