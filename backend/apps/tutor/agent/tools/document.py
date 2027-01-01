@@ -8,14 +8,19 @@ logger = logging.getLogger(__name__)
 
 
 async def search_document(query: str, top_k: int = 5, session_id: str | None = None) -> dict:
-    """Search public platform knowledge and this conversation's uploaded documents."""
+    """Search the files uploaded in this conversation.
+
+    Platform help is kb_search's job, so it never turns up as study material.
+    """
     if not query.strip():
         return {"chunks": [], "message": "Search query is empty."}
     try:
-        chunks = await rag_engine.search(query, top_k=top_k, session_id=session_id)
+        chunks = await rag_engine.search(
+            query, top_k=top_k, session_id=session_id, include_platform_kb=False
+        )
         return {
             "chunks": chunks,
-            "message": "" if chunks else "No relevant passages were found in the indexed tutor corpus.",
+            "message": "" if chunks else "No relevant passages were found in the files uploaded in this chat.",
         }
     except Exception as exc:
         logger.exception("Tutor RAG retrieval failed")

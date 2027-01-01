@@ -89,7 +89,7 @@ All tools live in `apps/tutor/agent/registry.py` and run in-process.
 |---|---|---|---|
 | `kb_search` | `tools/content.py` | Hybrid KB retrieval | 10s |
 | `search_web` | `tools/search.py` | Tavily web search | 12s |
-| `search_document` | `tools/document.py` | pgvector study-material retrieval | 15s |
+| `search_document` | `tools/document.py` | Retrieval over this chat's uploads only | 15s |
 | `extract_youtube_transcript` | `tools/files.py` | YouTube transcript + title | 30s |
 | `summarize_text` | `tools/content.py` | Condense long content | 30s |
 | `evaluate_answer` | `tools/generation.py` | Grade a free-text answer | 25s |

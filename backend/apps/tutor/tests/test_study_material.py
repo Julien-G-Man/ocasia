@@ -4,6 +4,7 @@ from django.test import SimpleTestCase, TestCase
 
 from apps.quiz.prompts import build_quiz_prompt
 from apps.tutor.agent.tools.content import _retrieved_study_text, generate_flashcards, generate_quiz
+from apps.tutor.agent.tools.document import search_document
 from apps.tutor.models import TutorDocument, TutorDocumentChunk
 from apps.tutor.retrieval import RAGEngine
 
@@ -44,6 +45,14 @@ class SearchScopeTests(TestCase):
 
 
 class StudyMaterialTests(SimpleTestCase):
+    @patch(SEARCH, new_callable=AsyncMock, return_value=[])
+    async def test_document_search_leaves_out_the_platform_help(self, search):
+        await search_document("Binary search", session_id="mine")
+
+        search.assert_awaited_once_with(
+            "Binary search", top_k=5, session_id="mine", include_platform_kb=False
+        )
+
     @patch(SEARCH, new_callable=AsyncMock, return_value=[])
     async def test_only_this_chats_uploads_are_searched(self, search):
         await _retrieved_study_text("Binary search", "mine")
