@@ -189,7 +189,7 @@ def _extract_pdf_text(file_bytes: bytes) -> str:
                 if t:
                     text += t + '\n'
         if text.strip():
-            return text.strip()
+            return text.replace("\x00", "").strip()
     except Exception:
         pass
 
@@ -203,5 +203,5 @@ def _extract_pdf_text(file_bytes: bytes) -> str:
     except Exception:
         pass
 
-    return text.strip()
+    return text.replace("\x00", "").strip()
 

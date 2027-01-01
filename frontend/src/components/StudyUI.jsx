@@ -5,6 +5,9 @@ import { faCloudArrowUp, faWandMagicSparkles } from '@fortawesome/free-solid-svg
 import './StudyUI.css';
 
 /** A row of choices where one is picked. `options` are [value, label, icon?]. */
+// A starting topic from a file's name; the user can change it.
+export const topicFromFile = (name) => name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim().slice(0, 200);
+
 export const Segmented = ({ label, options, value, onChange }) => (
     <div className="st-segmented" role="group" aria-label={label}>
         {options.map(([option, text, icon]) => (

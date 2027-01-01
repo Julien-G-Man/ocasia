@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import AppShell from '../../components/AppShell/AppShell';
 import { useAuth } from '../../context/AuthContext';
 import djangoApi, { AI_REQUEST } from '../../services/api';
-import { DropZone, Segmented, Working } from '../../components/StudyUI';
+import { DropZone, Segmented, Working, topicFromFile } from '../../components/StudyUI';
 import '../Dashboards/Dashboard.css';
 import { faCloudUploadAlt, faKeyboard, faPlay } from '@fortawesome/free-solid-svg-icons';
 
@@ -57,6 +57,7 @@ const CreateQuiz = () => {
         : 'Generating your quiz with AI...';
 
     const fileInputRef = useRef(null);
+    const autoTopic = useRef('');
 
     useEffect(() => {
         if (!isLoading && !isAuthenticated) navigate('/auth/login');
@@ -127,6 +128,13 @@ const CreateQuiz = () => {
             if (response.data.text) {
                 setStudyText(response.data.text);
                 setActiveTab('textContent');
+                // Suggest the file name, without replacing a subject the user chose or typed.
+                if (!subject || (subject === 'Other' && (!customSubject || customSubject === autoTopic.current))) {
+                    autoTopic.current = topicFromFile(fileName);
+                    setSubject('Other');
+                    setIsOtherSelected(true);
+                    setCustomSubject(autoTopic.current);
+                }
                 showToast('Text extracted successfully!', 'success');
             }
         } catch {
