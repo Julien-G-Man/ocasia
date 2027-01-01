@@ -19,6 +19,10 @@ export default function FlashcardStudy() {
   const { isAuthenticated } = useAuth();
 
   const [cards, setCards] = useState([]);
+  // The cards still to answer in this session; "Again" adds one back to the end.
+  const [queue, setQueue] = useState([]);
+  const [isPractice, setIsPractice] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [idx, setIdx] = useState(0);
   const [showAnswer, setShowAnswer] = useState(false);
   const [explanation, setExplanation] = useState("");
@@ -36,39 +40,51 @@ export default function FlashcardStudy() {
       setError("");
       try {
         const res = await djangoApi.get(`/flashcards/deck/${id}/`);
-        setCards(res.data?.cards || []);
+        const all = res.data?.cards || [];
+        const due = all.filter((card) => card.due);
+        setCards(all);
+        setQueue(due.length ? due : all);
+        setIsPractice(!due.length);
         setIdx(0);
       } catch (err) {
         console.error("Load study deck failed", err);
         setError(getApiErrorMessage(err, "Failed to load deck for study."));
+      } finally {
+        setIsLoading(false);
       }
     };
 
     load();
   }, [id, isAuthenticated, navigate]);
 
-  const current = useMemo(() => cards[idx], [cards, idx]);
+  const current = useMemo(() => queue[idx], [queue, idx]);
+  const isFinished = queue.length > 0 && idx >= queue.length;
+
+  const practiseAll = () => {
+    setQueue(cards);
+    setIsPractice(true);
+    setShowAnswer(false);
+    setExplanation("");
+    setIdx(0);
+  };
 
   const submitReview = async (qualityKey) => {
     if (!current?.id || isReviewing) return;
 
     setError("");
     setIsReviewing(true);
-    const currentIndex = idx;
-    const nextIndex = Math.min(currentIndex + 1, cards.length - 1);
-
-    setExplanation("");
-    setShowAnswer(false);
-    setIdx(nextIndex);
 
     try {
       await djangoApi.post("/flashcards/review/", {
         card_id: current.id,
         quality: qualityMap[qualityKey],
       });
+      if (qualityKey === "again") setQueue((cardsLeft) => [...cardsLeft, current]);
+      setExplanation("");
+      setShowAnswer(false);
+      setIdx((i) => i + 1);
     } catch (err) {
       console.error("Submit flashcard review failed", err);
-      setIdx(currentIndex);
       setError(getApiErrorMessage(err, "Failed to save review. Please try again."));
     } finally {
       setIsReviewing(false);
@@ -104,12 +120,24 @@ export default function FlashcardStudy() {
               <button className="fc-secondary" onClick={() => navigate(`/flashcards/deck/${id}`)}>Back to Deck</button>
             </div>
 
-            {!cards.length && <p className="fc-empty">No cards to study.</p>}
+            {!isLoading && !cards.length && <p className="fc-empty">No cards to study.</p>}
             {!!error && <p className="fc-error">{error}</p>}
 
-            {!!cards.length && current && (
+            {isFinished && (
               <>
-                <p className="fc-progress">Card {idx + 1} / {cards.length}</p>
+                <p className="fc-info">Session complete. You went through every card.</p>
+                <div className="fc-actions">
+                  <button className="fc-primary" onClick={practiseAll}>Practise all cards</button>
+                </div>
+              </>
+            )}
+
+            {current && (
+              <>
+                <p className="fc-progress">Card {idx + 1} / {queue.length}</p>
+                {isPractice && (
+                  <p className="fc-info">Practice: remembering a card early does not move its next review.</p>
+                )}
                 <article className="fc-study-card">
                   <div className="fc-rich-card-block">
                     <div className="fc-rich-card-label">Question</div>
@@ -158,7 +186,7 @@ export default function FlashcardStudy() {
             <ul>
               <li>Try recalling before revealing the answer.</li>
               <li>Use Again/Hard honestly for stronger retention.</li>
-              <li>Review due cards daily to build consistency.</li>
+              <li>You can practise any time. Due cards come first.</li>
             </ul>
           </aside>
         </section>

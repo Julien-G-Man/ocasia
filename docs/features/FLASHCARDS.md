@@ -56,6 +56,8 @@ This ensures user flow does not hard-fail.
 
 Posted to `/api/flashcards/review/`.
 
+A session holds the due cards, or every card if none are due. "Again" brings a card back before the session ends. Students can practise any card at any time, but remembering one before it is due does not change its schedule; forgetting it does. Cards are due by the day.
+
 ## Security + Validation Hardening (Latest)
 
 The Django flashcards endpoints now enforce stricter request validation and safer failure handling.
@@ -170,7 +172,7 @@ This release adds practical safeguards for high concurrency, especially during A
 	- duplicate save
 	- duplicate explain
 	- duplicate review submissions
-- Study mode now performs optimistic card advance with rollback on failed review writes.
+- Study mode advances to the next card once the review is saved.
 
 ### Important Capacity Note
 
