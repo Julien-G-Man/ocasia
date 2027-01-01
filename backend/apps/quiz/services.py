@@ -312,7 +312,7 @@ async def submit_quiz(
         "submitted_at": datetime.now(),
         "practice": practice,
     }
-    if practice or not total_questions:
+    if practice:
         return results
 
     subject_clean = (quiz_data.get("subject", "General") or "General")[:100]

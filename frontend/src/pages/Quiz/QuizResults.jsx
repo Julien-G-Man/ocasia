@@ -127,7 +127,7 @@ const QuizResults = ({ user }) => {
     if (!results) return null;
 
     const { score, total, score_percent, details, subject } = results;
-    const missed = details.filter((detail) => detail.is_correct === false);
+    const missed = details.filter((detail) => !detail.is_correct);
 
     const retryMissed = () => {
         const questions = missed.map((detail) => ({
@@ -212,12 +212,6 @@ const QuizResults = ({ user }) => {
                         {score_percent >= 80 ? 'Excellent Work' : score_percent >= 50 ? 'Good Effort' : 'Time to Review'}
                     </h2>
                     <p>You completed <strong>{subject}</strong>. Here is your breakdown.</p>
-                    {results.ungraded > 0 && (
-                        <p>
-                            {results.ungraded} written {results.ungraded === 1 ? 'answer' : 'answers'} could not be graded
-                            and {results.ungraded === 1 ? 'is' : 'are'} not counted.
-                        </p>
-                    )}
                     {results.practice && <p>Practice run: this score is not added to your progress.</p>}
 
                     <div className="results-metrics-grid">

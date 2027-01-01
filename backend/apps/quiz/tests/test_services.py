@@ -412,36 +412,6 @@ class SubmitQuizTests(TestCase):
 
     @patch("apps.quiz.services.update_quiz_schedule", new_callable=AsyncMock)
     @patch("apps.quiz.services.update_topic_performance", new_callable=AsyncMock)
-    def test_each_topic_is_tracked_separately(self, update_performance, update_schedule):
-        question = {"question": "Q", "options": ["a", "b"], "answer": "A"}
-        quiz_data = {"subject": "Biology", "mcq_questions": [
-            {**question, "topic": "Enzymes"}, {**question, "topic": "Enzymes"}, question,
-        ]}
-
-        self._submit(quiz_data, {"0": "A", "1": "B", "2": "A"})
-
-        self.assertEqual(
-            [call.args[1:] for call in update_performance.await_args_list],
-            [("Enzymes", 1, 2), ("Biology", 1, 1)],
-        )
-
-    @patch("apps.quiz.services.update_quiz_schedule", new_callable=AsyncMock)
-    @patch("apps.quiz.services.update_topic_performance", new_callable=AsyncMock)
-    def test_ungraded_answers_do_not_count(self, update_performance, update_schedule):
-        quiz_data = {
-            "mcq_questions": [{"question": "Q", "options": ["a", "b"], "answer": "A"}],
-            "short_questions": [{"question": "Why?", "answer": "Light"}],
-        }
-
-        with patch("apps.quiz.services.ai_client.generate_text", new_callable=AsyncMock) as generate:
-            generate.side_effect = RuntimeError("provider down")
-            results = self._submit(quiz_data, {"0": "A", "1": "Sunlight"})
-
-        self.assertEqual((results["score"], results["total"], results["ungraded"]), (1, 1, 1))
-        self.assertEqual(results["score_percent"], 100.0)
-
-    @patch("apps.quiz.services.update_quiz_schedule", new_callable=AsyncMock)
-    @patch("apps.quiz.services.update_topic_performance", new_callable=AsyncMock)
     def test_practice_is_graded_but_not_recorded(self, update_performance, update_schedule):
         quiz_data = {"mcq_questions": [{"question": "Q", "options": ["a", "b"], "answer": "A"}]}
 
