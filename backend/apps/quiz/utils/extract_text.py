@@ -54,4 +54,5 @@ def extract_file_text(file) -> str:
     else:
         raise ValueError(f"Unsupported file format: {file_ext}")
 
-    return text.strip()
+    # Some PDFs yield null characters, which DRF and Postgres both refuse.
+    return text.replace("\x00", "").strip()
