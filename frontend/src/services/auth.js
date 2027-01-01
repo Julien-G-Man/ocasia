@@ -161,11 +161,10 @@ export const authService = {
   },
 
   // ── Profile / Password ───────────────────────────────────────────────────
-  updateProfile: async (username, email) => {
+  updateProfile: async (username) => {
     try {
       const response = await authApi.post("/profile/update-profile/", {
         username: username.trim(),
-        email: email.trim().toLowerCase(),
       });
       if (response.data.user)
         localStorage.setItem("user", JSON.stringify(response.data.user));

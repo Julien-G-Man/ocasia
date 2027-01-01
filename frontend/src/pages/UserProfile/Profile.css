@@ -154,29 +154,22 @@
   min-width: 0;
 }
 
-.db-theme-controls {
+/* Both columns run to the same bottom edge; the last card in each takes up the slack. */
+.profile-left,
+.profile-right {
   display: flex;
-  align-items: center;
-  gap: 12px;
+  flex-direction: column;
+  align-self: stretch;
+}
+.profile-left > .db-card:last-child,
+.profile-right > .db-card:last-child {
+  flex: 1;
+  margin-bottom: 0;
 }
 
-/* ── Theme toggle ────────────────────────────────────────────── */
-.db-theme-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--spacing-lg) 0;
-  border-bottom: 1px solid var(--border);
-}
-
-.db-theme-row:last-child {
-  border-bottom: none;
-}
-
-.db-theme-row span {
-  font-size: 0.9rem;
-  color: var(--text-primary);
-  font-weight: 500;
+.db-field input[readonly] {
+  color: var(--text-muted);
+  cursor: not-allowed;
 }
 
 /* ── Responsive ──────────────────────────────────────────────── */

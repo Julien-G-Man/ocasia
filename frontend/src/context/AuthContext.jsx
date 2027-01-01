@@ -119,8 +119,8 @@ export const AuthProvider = ({ children }) => {
   // The backend emails the reset link itself; the browser never sees the token.
   const requestPasswordReset = (email) => authService.requestPasswordReset(email);
 
-  const updateProfile = async (username, email) => {
-    const { user } = await authService.updateProfile(username, email);
+  const updateProfile = async (username) => {
+    const { user } = await authService.updateProfile(username);
     setUser(user);
     return { user };
   };
