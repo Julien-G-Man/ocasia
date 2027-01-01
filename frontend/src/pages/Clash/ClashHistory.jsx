@@ -2,6 +2,9 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import AppShell from "../../components/AppShell/AppShell";
 import "../Dashboards/AdminDashboard.css";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faBolt } from "@fortawesome/free-solid-svg-icons";
+import Medal from "./Medal";
 
 const DJANGO_API_URL = import.meta.env.VITE_DJANGO_API_URL;
 
@@ -57,7 +60,7 @@ export default function ClashHistory() {
           </div>
         ) : clashes.length === 0 ? (
           <div className="db-card" style={{ textAlign: "center", padding: "48px 24px", color: "var(--text-secondary)" }}>
-            <p style={{ fontSize: "2em", marginBottom: "8px" }}>⚔️</p>
+            <p style={{ fontSize: "2em", marginBottom: "8px" }}><FontAwesomeIcon icon={faBolt} /></p>
             <p>You haven't played any clashes yet.</p>
             <button className="db-btn db-btn-primary" style={{ marginTop: "16px" }} onClick={() => navigate("/clash")}>
               Start a Clash
@@ -102,7 +105,7 @@ export default function ClashHistory() {
                     <td data-label="Questions" style={{ textAlign: "center" }}>{c.num_questions}</td>
                     <td data-label="Players" style={{ textAlign: "center" }}>{c.player_count}</td>
                     <td data-label="Your Rank" style={{ textAlign: "center", fontSize: "1.1em" }}>
-                      {c.rank === 1 ? "🥇" : c.rank === 2 ? "🥈" : c.rank === 3 ? "🥉" : `#${c.rank}`}
+                      <Medal rank={c.rank} />
                       {c.is_host && (
                         <span className="db-badge db-badge-blue" style={{ marginLeft: "6px", fontSize: "0.75em" }}>Host</span>
                       )}

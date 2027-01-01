@@ -2,10 +2,12 @@ import { useState, useEffect } from "react";
 import { useNavigate, useParams, useLocation } from "react-router-dom";
 import Navbar from "../../components/Navbar";
 import "./Clash.css";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faCheck } from "@fortawesome/free-solid-svg-icons";
+import Medal from "./Medal";
 
 const DJANGO_API_URL = import.meta.env.VITE_DJANGO_API_URL;
 
-const MEDAL_EMOJI = { 1: "🥇", 2: "🥈", 3: "🥉" };
 const RANK_LABEL  = { 1: "1st place", 2: "2nd place", 3: "3rd place" };
 const LETTERS     = ["A", "B", "C", "D", "E"];
 
@@ -74,7 +76,7 @@ function AnswerReview({ questions, myAnswers }) {
                     >
                       <span className="clash-review-option-letter">{letter}</span>
                       {opt}
-                      {isCorrect && <span className="clash-review-correct-badge">✓ correct</span>}
+                      {isCorrect && <span className="clash-review-correct-badge"><FontAwesomeIcon icon={faCheck} /> correct</span>}
                     </div>
                   );
                 })}
@@ -173,7 +175,7 @@ export default function ClashResults() {
       {myEntry && (
         <div className={`clash-my-result-card ${myEntry.rank <= 3 ? "top" : ""}`}>
           <div className="clash-my-result-rank">
-            {MEDAL_EMOJI[myEntry.rank] ?? `#${myEntry.rank}`}
+            <Medal rank={myEntry.rank} />
           </div>
           <div>
             <p className="clash-my-result-label">
@@ -212,7 +214,7 @@ export default function ClashResults() {
           return (
             <div key={entry.username} className={`clash-ranking-row ${isMe ? "is-me" : ""}`}>
               <div className={`clash-ranking-num ${entry.rank <= 3 ? "top" : ""}`}>
-                {MEDAL_EMOJI[entry.rank] ?? `#${entry.rank}`}
+                <Medal rank={entry.rank} />
               </div>
               <PlayerAvatar entry={entry} className="clash-ranking-avatar" />
               <div className="clash-ranking-info">
