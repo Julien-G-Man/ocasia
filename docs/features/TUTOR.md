@@ -206,13 +206,7 @@ The sidebar preview shows "Quiz generated: Topic" instead of raw JSON.
 
 ## Tutor Modes
 
-Controlled by `tutor_mode` in the request payload:
-
-- `direct` (default) — answers clearly and concisely.
-- `socratic` — guides students through questions. Only reveals the full answer after at
-  least two guided exchanges, or if the student explicitly asks for a direct explanation.
-
-A toggle in the UI switches modes. Mode is not persisted server-side.
+The tutor always teaches Socratically; there is no switch. It guides with one question at a time, and explains in full after two real attempts or when the student asks. Questions about the platform and requests such as summaries or quizzes are answered directly.
 
 ---
 

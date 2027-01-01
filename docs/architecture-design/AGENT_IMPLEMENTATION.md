@@ -203,7 +203,6 @@ It never raises — errors surface as `{"error": "..."}` dicts.
 TutorAgent(
     message=...,
     history=[...],              # [{"role": "user"|"ai", "content": str}]
-    tutor_mode="direct",        # or "socratic"
     user_stats=None,            # optional performance snapshot
     file_text=None,             # first upload turn only
     session_id=None,            # injected into search_document
@@ -265,7 +264,7 @@ Same loop with `astream`, yielding event dicts:
 
 ### Chat flow
 
-1. Parse `message`, `session_id`, `tutor_mode`, and optional `history`.
+1. Parse `message`, `session_id`, and optional `history`.
 2. `TutorConversationStore.get_or_create_session(request.user, payload)` — enforces ownership.
 3. `history_for_session(...)` — stored messages, or import supplied history.
 4. `TutorAgent(**payload).run()` / `.stream()`.
@@ -291,14 +290,14 @@ The view injects `user_id` for `get_user_performance` and `session_id` for
 
 All prompt text lives in `agent/prompts.py`.
 
-`build_tutor_system_prompt(tutor_mode, user_stats)` contains:
+`build_tutor_system_prompt(user_stats)` contains:
 
 - Platform facts (name, URLs, support contacts, feature list)
 - Formatting rules (markdown links to platform pages)
 - Tool usage rules (kb_search first, search_document for materials, etc.)
 - Current date
 - User stats block (when available): totals, recent quizzes, weakest topics, due topics
-- Socratic mode block (when `tutor_mode == "socratic"`)
+- Socratic teaching block (always)
 
 `__QUIZ__:` messages in history are summarised to `[Quiz generated: ...]` before being
 sent to the model — the raw JSON blob is never forwarded.

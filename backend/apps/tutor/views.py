@@ -232,7 +232,6 @@ class TutorDocumentUploadView(APIView):
         payload = {
             "message": message,
             "history": [],
-            "tutor_mode": data.get("tutor_mode", "direct"),
             "session_id": data.get("session_id") or None,
             "file_text": file_text,
             "has_document": True,
