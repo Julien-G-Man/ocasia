@@ -2,7 +2,7 @@ from unittest import mock
 
 from django.test import SimpleTestCase, override_settings
 
-from .services import EmailDeliveryError, _send_email
+from apps.accounts.services import EmailDeliveryError, _send_email
 
 
 @override_settings(BREVO_API_KEY="test-key", DEFAULT_FROM_EMAIL="Ocasia <no-reply@ocasia.example>")
