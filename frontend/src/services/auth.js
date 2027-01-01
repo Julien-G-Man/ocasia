@@ -100,8 +100,8 @@ export const authService = {
 
   // ── Study details ──────────────────────────────────────────────────────────
   fetchMe: async () => {
+    // The caller stores it, once it knows the reply is not out of date.
     const response = await authApi.get("/auth/me/");
-    localStorage.setItem("user", JSON.stringify(response.data.user));
     return response.data.user;
   },
 

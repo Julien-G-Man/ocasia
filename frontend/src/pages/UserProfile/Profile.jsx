@@ -45,7 +45,9 @@ const Profile = ({ ShellComponent = AppShell }) => {
       setErrors({ username: '' });
       setDirty(false);
     }
-  }, [user]);
+    // Saving study details must not wipe a username still being typed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.username, user?.email]);
 
   // ── Track dirty state ────────────────────────────────────────
   useEffect(() => {

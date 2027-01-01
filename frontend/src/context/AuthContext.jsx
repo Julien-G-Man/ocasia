@@ -24,8 +24,14 @@ export const AuthProvider = ({ children }) => {
       setUser(storedUser);
       setIsAuthenticated(true);
       // The stored copy can be older than the account, e.g. without study details.
+      // Drop the reply if the session or the user changed while it was on its way.
+      const stored = localStorage.getItem("user");
       authService.fetchMe()
-        .then((fresh) => { if (localStorage.getItem("auth_token") === token) setUser(fresh); })
+        .then((fresh) => {
+          if (localStorage.getItem("auth_token") !== token || localStorage.getItem("user") !== stored) return;
+          localStorage.setItem("user", JSON.stringify(fresh));
+          setUser(fresh);
+        })
         .catch(() => {});
     } else {
       localStorage.removeItem("auth_token");
