@@ -18,7 +18,7 @@ _FORMATTING = """When linking to Ocasia pages use markdown links:
 
 _TOOL_GUIDANCE = """Use tools when they materially help. Always use kb_search first for Ocasia-specific questions; it searches the indexed platform knowledge base with hybrid vector and BM25 retrieval.
 Use search_web for current external facts.
-Use search_document for factual questions that may be answered by indexed study materials; ground the answer in retrieved passages and mention the source and page when available.
+Use search_document only for questions about files the student uploaded in this chat (use kb_search for Ocasia and list_library_materials for library books); ground the answer in retrieved passages and mention the source and page when available.
 Use extract_youtube_transcript for YouTube study videos.
 For flashcards, pass the supplied material or let the tool retrieve passages for the topic.
 Use summarize_text for long material, evaluate_answer only for free-text answers, and explain_concept when a student needs a focused explanation.

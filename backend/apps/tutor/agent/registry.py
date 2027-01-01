@@ -25,7 +25,7 @@ TOOL_DESCRIPTIONS = {
     "generate_flashcards": "Generate flashcards using chat material or retrieved passages. Uses the flashcards service and AI engine.",
     "evaluate_answer": "Evaluate a student's free-text answer against the correct answer. MCQ scoring is deterministic and should not use this tool.",
     "explain_concept": "Explain a flashcard or quiz answer to a student who is confused.",
-    "search_document": "Search the indexed platform knowledge and PDF/PowerPoint study-material corpus using hybrid vector and BM25 retrieval. Return and cite the most useful source and page.",
+    "search_document": "Search the files the student uploaded in this chat. Return and cite the most useful source and page. Not for questions about Ocasia or for library books.",
     "get_user_performance": "Fetch the signed-in student's live quiz performance: average score, per-topic accuracy (weakest first), recent quizzes, and topics due for review. Use when the student asks about their progress, scores, weak areas, or what to study next.",
     "list_library_materials": "Get the whole community library with direct file links. Use when the student asks for a book or material, or what is available. Pick the ones that fit by meaning, not only by exact words. Present each as a markdown link [Title](url) so it opens in a new tab.",
 }
