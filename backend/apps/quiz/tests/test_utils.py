@@ -289,6 +289,24 @@ class UpdateTopicPerformanceTests(TestCase):
         self.assertEqual(performance.accuracy, 66.67)
 
 
+class TopicCaseTests(TestCase):
+    def setUp(self):
+        from apps.accounts.models import User
+
+        self.user = User.objects.create_user(email="case@example.com", username="case")
+
+    def test_questions_differing_in_case_score_as_one_topic(self):
+        from apps.quiz.services import _topic_scores
+
+        scores = _topic_scores(
+            [{"topic": "Enzymes"}, {"topic": "enzymes"}],
+            [{"is_correct": True}, {"is_correct": False}],
+            "Biology",
+        )
+
+        self.assertEqual(scores, {"Enzymes": [1, 2]})
+
+
 class UpdateQuizScheduleTests(TestCase):
     def setUp(self):
         from apps.accounts.models import User

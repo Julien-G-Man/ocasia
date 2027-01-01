@@ -4,6 +4,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.db import models
+from django.db.models.functions import Lower
 from django.utils import timezone
 
 
@@ -85,6 +86,9 @@ class TopicPerformance(models.Model):
 
     class Meta:
         unique_together = ("user", "topic")
+        constraints = [
+            models.UniqueConstraint("user", Lower("topic"), name="quiz_topicperf_user_topic_ci"),
+        ]
         indexes = [models.Index(fields=["user", "accuracy"])]
 
     def __str__(self):

@@ -68,11 +68,13 @@ def _topic(question: dict) -> str:
 
 def _topic_scores(questions: list, details: list, subject: str) -> dict:
     """{topic: [correct, graded]}; questions without a topic count towards the subject."""
-    scores = {}
+    scores, names = {}, {}
     for question, detail in zip(questions, details):
         if detail["is_correct"] is None:
             continue
-        score = scores.setdefault(_topic(question) or subject, [0, 0])
+        topic = _topic(question) or subject
+        # "enzymes" and "Enzymes" are one topic; the first spelling names it.
+        score = scores.setdefault(names.setdefault(topic.lower(), topic), [0, 0])
         score[0] += bool(detail["is_correct"])
         score[1] += 1
     return scores
