@@ -46,7 +46,9 @@ const StudyProfileForm = ({ onSaved }) => {
     const firstYear = academicYear() + 1;
     const usualYear = firstYear + Math.max(4 - Number(level) / 100, 0);
     const graduationYear = chosenYear || String(usualYear);
-    const years = [0, 1, 2, 3, 4, 5, 6].map((n) => firstYear + n);
+    // Programmes run six years at most. A saved year stays listed after it has passed.
+    const years = Array.from({ length: Math.max(7 - Number(level) / 100, 0) }, (_, n) => firstYear + n);
+    if (chosenYear && !years.includes(Number(chosenYear))) years.unshift(Number(chosenYear));
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -84,7 +86,8 @@ const StudyProfileForm = ({ onSaved }) => {
             )}
             <div className="db-field">
                 <label htmlFor="study-level">Level</label>
-                <select id="study-level" value={level} onChange={(e) => setLevel(e.target.value)} required>
+                <select id="study-level" value={level} required
+                    onChange={(e) => { setLevel(e.target.value); setChosenYear(''); }}>
                     <option value="" disabled>Select…</option>
                     <option value="high_school">High school</option>
                     {[100, 200, 300, 400, 500, 600].map((n) => (
