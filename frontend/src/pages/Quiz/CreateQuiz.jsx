@@ -24,6 +24,16 @@ import {
 // Matches MAX_STUDY_CHARS in the backend's quiz service.
 const QUIZ_STUDY_CHARS = 16000;
 
+// The length the server will see: mirrors normalize_study_text in quiz/services.py.
+const studyLength = (text) => [...text
+    .normalize('NFKC')
+    .replace(/[\u00ad\ufeff\u200b]/g, '')
+    .replace(/\u00d7/g, ' x ')
+    .replace(/\u00f7/g, ' / ')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()].length;
+
 const CreateQuiz = () => {
     const navigate  = useNavigate();
     const location  = useLocation();
@@ -54,6 +64,7 @@ const CreateQuiz = () => {
     const [sourceFilename, setSourceFilename] = useState(prefill.sourceTitle || '');
     const [errorMessages, setErrorMessages] = useState([]);
     const [toast, setToast] = useState({ message: '', type: '', visible: false });
+    const studyChars = studyLength(studyText);
     const isProcessing = isExtracting || isGenerating;
     const processingMessage = isExtracting
         ? (activeTab === 'youtubeContent' ? 'Fetching YouTube transcript...' : 'Extracting text from file...')
@@ -399,9 +410,9 @@ const CreateQuiz = () => {
                             </div>
                         )}
 
-                        {studyText.length > QUIZ_STUDY_CHARS && (
+                        {studyChars > QUIZ_STUDY_CHARS && (
                             <p className="yt-hint">
-                                Your material is long: the quiz is built from the first {QUIZ_STUDY_CHARS.toLocaleString()} of its {studyText.length.toLocaleString()} characters.
+                                Your material is long: the quiz is built from the first {QUIZ_STUDY_CHARS.toLocaleString()} of its {studyChars.toLocaleString()} characters.
                                 To cover the rest, paste it as a separate quiz.
                             </p>
                         )}
