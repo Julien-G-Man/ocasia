@@ -843,46 +843,6 @@
 
 #file-input { display: none; }
 
-/* Search mode pills */
-.search-mode-pills {
-    display: flex;
-    gap: 4px;
-    flex-wrap: wrap;
-}
-
-.search-pill {
-    padding: 4px 10px;
-    border-radius: 20px;
-    border: 1px solid var(--border);
-    background: transparent;
-    color: var(--text-secondary);
-    font-size: 0.78rem;
-    font-weight: 500;
-    cursor: pointer;
-    transition: all 0.15s;
-    white-space: nowrap;
-    font-family: inherit;
-    line-height: 1.4;
-}
-
-.search-pill:hover:not(:disabled) {
-    background: var(--background-gray);
-    color: var(--text-primary);
-    border-color: var(--text-muted);
-}
-
-.search-pill.active {
-    background: var(--primary-color);
-    border-color: var(--primary-color);
-    color: #ffffff;
-    font-weight: 600;
-}
-
-.search-pill:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-}
-
 /* Send button */
 #send-btn {
     width: 36px;
@@ -939,9 +899,6 @@
         padding: 8px 12px 12px;
     }
 
-    .search-mode-pills {
-        display: none; /* collapsed on small screens; show only if needed */
-    }
 }
 
 @media (max-width: 480px) {
@@ -949,9 +906,6 @@
         max-width: 92%;
     }
 
-    .search-mode-pills {
-        display: none;
-    }
 }
 
 

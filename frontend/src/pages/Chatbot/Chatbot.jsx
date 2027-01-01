@@ -213,14 +213,16 @@ const formatFileSize = (size) => {
     return `${(size / 1024 / 1024).toFixed(2)} MB`;
 };
 
+const TUTOR_NAME = 'Socrates';
+
 const getWelcomeMessage = (user = null) => {
     const name = user?.first_name || user?.username || null;
     const greeting = name ? `Hello, ${name}!` : 'Hello!';
     return {
         id: messageIdCounter++,
-        text: `👋 ${greeting} I'm your AI Tutor and personal study assistant. Ask me anything about your materials, or pick a prompt below to get started.`,
+        text: `👋 ${greeting} I'm Socrates, your AI tutor and study partner. Ask me anything about your materials, or pick a prompt below to get started.`,
         type: 'ai',
-        sender: 'AI Tutor',
+        sender: TUTOR_NAME,
     };
 };
 
@@ -248,14 +250,14 @@ const toUiMessage = (msg) => {
     if (msg.content?.startsWith(QUIZ_MSG_PREFIX)) {
         try {
             const quizData = JSON.parse(msg.content.slice(QUIZ_MSG_PREFIX.length));
-            return { id: msg.id || messageIdCounter++, type: 'start_quiz', quizData, text: '', sender: 'AI Tutor' };
+            return { id: msg.id || messageIdCounter++, type: 'start_quiz', quizData, text: '', sender: TUTOR_NAME };
         } catch { /* fall through to normal message */ }
     }
     return {
         id: msg.id || messageIdCounter++,
         text: msg.content || '',
         type: msg.sender === 'user' ? 'user' : 'ai',
-        sender: msg.sender === 'ai' ? 'AI Tutor' : null,
+        sender: msg.sender === 'ai' ? TUTOR_NAME : null,
         quizId: msg.quiz_id || null,
         quizStatus: msg.quiz_status || null,
     };
@@ -273,7 +275,6 @@ const Chatbot = ({ user: userProp }) => {
 
     const [messageInput, setMessageInput]         = useState('');
     const [attachedFile, setAttachedFile]         = useState(null);
-    const [isSocratic, setIsSocratic]             = useState(false);
     const [isProcessing, setIsProcessing]         = useState(false);
     const [history, setHistory]                   = useState(() => [getWelcomeMessage(user)]);
     const [copiedId, setCopiedId]                 = useState(null);
@@ -362,14 +363,14 @@ const Chatbot = ({ user: userProp }) => {
     const loadSessionMessages = async (sessionId) => {
         userScrolledRef.current = false;
         try {
-            setHistory([{ id: messageIdCounter++, text: 'Loading past messages…', type: 'ai', sender: 'AI Tutor' }]);
+            setHistory([{ id: messageIdCounter++, text: 'Loading past messages…', type: 'ai', sender: TUTOR_NAME }]);
             const res = await djangoApi.get(`/tutor/sessions/${sessionId}/`);
             const messages = Array.isArray(res?.data?.messages) ? res.data.messages : [];
             // toUiMessage detects __QUIZ__: messages and returns start_quiz type automatically
             setHistory(messages.length === 0 ? [getWelcomeMessage(user)] : messages.map(toUiMessage));
         } catch (err) {
             console.error('Failed to load session:', err);
-            setHistory([{ id: messageIdCounter++, text: '[Error: Failed to load conversation.]', type: 'ai', sender: 'AI Tutor' }]);
+            setHistory([{ id: messageIdCounter++, text: '[Error: Failed to load conversation.]', type: 'ai', sender: TUTOR_NAME }]);
         }
     };
 
@@ -465,7 +466,7 @@ const Chatbot = ({ user: userProp }) => {
             }
 
             // Replace the form with the reply that reports progress
-            const card = { id: cardId, type: 'ai', sender: 'AI Tutor', text: '', isThinking: true, live: true, steps: [] };
+            const card = { id: cardId, type: 'ai', sender: TUTOR_NAME, text: '', isThinking: true, live: true, steps: [] };
             setHistory(prev => {
                 const idx = prev.findLastIndex(m => m.type === 'quiz_form');
                 if (idx === -1) return [...prev, card];
@@ -533,18 +534,15 @@ const Chatbot = ({ user: userProp }) => {
         setMessageInput('');
         clearAttachment();
 
-        const placeholder = addMessage('', 'ai', 'AI Tutor', { isThinking: true });
+        const placeholder = addMessage('', 'ai', TUTOR_NAME, { isThinking: true });
         const placeholderId = placeholder.id;
         setIsProcessing(true);
-
-        const tutor_mode = isSocratic ? 'socratic' : 'direct';
 
         try {
             if (fileToSend) {
                 const form = new FormData();
                 form.append('file_upload', fileToSend);
                 form.append('message', text);
-                form.append('tutor_mode', tutor_mode);
                 form.append('session_id', currentSessionId);
                 const token = localStorage.getItem('auth_token');
                 const baseUrl = djangoApi.defaults.baseURL.replace(/\/+$/, '');
@@ -579,7 +577,7 @@ const Chatbot = ({ user: userProp }) => {
                         ...(token ? { Authorization: `Token ${token}` } : {}),
                     },
                     credentials: 'include',
-                    body: JSON.stringify({ message: text, session_id: currentSessionId, tutor_mode }),
+                    body: JSON.stringify({ message: text, session_id: currentSessionId }),
                 });
 
                 if (!sseRes.ok) {
@@ -654,7 +652,7 @@ const Chatbot = ({ user: userProp }) => {
                 if (!userScrolledRef.current) scrollToBottom();
 
                 if (chatAction === 'show_quiz_form') {
-                    addMessage('', 'quiz_form', 'AI Tutor', { prefillTopic: chatPrefill?.topic || '' });
+                    addMessage('', 'quiz_form', TUTOR_NAME, { prefillTopic: chatPrefill?.topic || '' });
                 }
             }
         } catch (err) {
@@ -664,7 +662,7 @@ const Chatbot = ({ user: userProp }) => {
             setIsProcessing(false);
             scrollToBottom();
         }
-    }, [messageInput, attachedFile, isSocratic, isProcessing, currentSessionId, fetchChatHistory, isAuthenticated, navigate]);
+    }, [messageInput, attachedFile, isProcessing, currentSessionId, fetchChatHistory, isAuthenticated, navigate]);
 
     const copyToClipboard = (text, id) => {
         navigator.clipboard.writeText(text)
@@ -931,19 +929,6 @@ const Chatbot = ({ user: userProp }) => {
                                             />
                                         )}
                                     </label>
-                                    <div className="search-mode-pills">
-                                        <button
-                                            type="button"
-                                            className={`search-pill${isSocratic ? ' active' : ''}`}
-                                            onClick={() => setIsSocratic(v => !v)}
-                                            title={isSocratic
-                                                ? 'Socratic mode on — guiding you through questions. Click to switch to direct answers.'
-                                                : 'Enable Socratic mode — learn through guided questions instead of direct answers'}
-                                            disabled={isProcessing}
-                                        >
-                                            {isSocratic ? '🧠 Socratic' : 'Socratic'}
-                                        </button>
-                                    </div>
                                 </div>
                                 <button
                                     id="send-btn"
