@@ -3,9 +3,8 @@ import { useNavigate } from "react-router-dom";
 import AppShell from "../../components/AppShell/AppShell";
 import { useAuth } from "../../context/AuthContext";
 import djangoApi, { AI_REQUEST, getApiErrorMessage } from "../../services/api";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faFilePdf } from "@fortawesome/free-solid-svg-icons";
-import "./Flashcards.css";
+import { faCloudUploadAlt, faKeyboard } from "@fortawesome/free-solid-svg-icons";
+import { DropZone, Segmented, Working } from "../../components/StudyUI";
 import "../Dashboards/Dashboard.css";
 
 const SUBJECT_OPTIONS = [
@@ -57,9 +56,7 @@ export default function FlashcardCreate() {
   const [isExtracting, setIsExtracting] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  const [info, setInfo] = useState("");
   const [error, setError] = useState("");
-  const [dragOver, setDragOver] = useState(false);
   const [fileNameDisplay, setFileNameDisplay] = useState("");
   const [activeTab, setActiveTab] = useState("fileContent");
 
@@ -84,7 +81,6 @@ export default function FlashcardCreate() {
     if (!file) return;
     if (isExtracting) return;
 
-    setInfo("");
     setError("");
     if (file.size > 10 * 1024 * 1024) {
       setError("File is too large. Maximum allowed size is 10MB.");
@@ -103,7 +99,6 @@ export default function FlashcardCreate() {
       });
       setText(res.data?.text || "");
       setActiveTab("textContent");
-      setInfo("Text extracted successfully.");
     } catch (err) {
       console.error("Flashcard text extraction failed", err);
       setError(getApiErrorMessage(err, "Failed to extract text from file."));
@@ -115,7 +110,6 @@ export default function FlashcardCreate() {
   const generate = async (e) => {
     e.preventDefault();
     if (isGenerating) return;
-    setInfo("");
     setError("");
 
     if (!finalSubject || text.trim().length < 30) {
@@ -148,30 +142,32 @@ export default function FlashcardCreate() {
         setCards([]);
         setError("AI returned an invalid flashcards response. Please try again.");
       } else {
-        setCards(generated);
-        setInfo(`Generated ${generated.length} flashcards.`);
+        await saveDeck(generated);
       }
     } catch (err) {
       console.error("Flashcard generation failed", err);
       const message = getApiErrorMessage(err, "Flashcard generation failed.");
       setCards([]);
+      setError(message);
     } finally {
       setIsGenerating(false);
     }
   };
 
-  const saveDeck = async () => {
-    if (!cards.length || isSaving) return;
+  // Saved as soon as they exist, so the answers are not read before studying.
+  const saveDeck = async (toSave) => {
+    setCards(toSave); // kept in case saving fails
     setError("");
     setIsSaving(true);
 
     try {
       const res = await djangoApi.post("/flashcards/save/", {
         subject: finalSubject || "Flashcards",
-        cards,
+        cards: toSave,
       });
       const deckId = res.data?.deck_id;
-      if (deckId) navigate(`/flashcards/deck/${deckId}`);
+      if (!deckId) throw new Error("No deck was returned.");
+      navigate(`/flashcards/deck/${deckId}`);
     } catch (err) {
       console.error("Save flashcard deck failed", err);
       setError(getApiErrorMessage(err, "Failed to save deck."));
@@ -182,163 +178,82 @@ export default function FlashcardCreate() {
 
   return (
     <AppShell>
-      {isProcessing && (
-        <div className="fc-processing-overlay" role="status" aria-live="polite">
-          <div className="fc-processing-card">
-            <div className="fc-processing-spinner" aria-hidden="true" />
-            <p>{processingMessage}</p>
-          </div>
-        </div>
-      )}
+      {isProcessing && <Working message={processingMessage} />}
       <main className="db-main">
-        <div className="db-tab">
-        <div className="db-page-header" style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap", gap: "12px" }}>
-          <div>
-            <h1>Create Flashcards</h1>
-            <p>Turn your notes into a reusable deck.</p>
-          </div>
-          <button className="db-btn db-btn-ghost" onClick={() => navigate("/flashcards")}>Back to Decks</button>
-        </div>
+        <div className="st-col">
+          <header className="st-head">
+            <div>
+              <h1>Create flashcards</h1>
+              <p>Turn your notes into a deck you can study.</p>
+            </div>
+            <button type="button" className="st-btn" onClick={() => navigate("/flashcards")}>My decks</button>
+          </header>
 
-        <section className="fc-create-layout">
-          <article className="fc-panel fc-create-form">
-            <form className="fc-form" onSubmit={generate}>
-              <p className="fc-step-label">Step 1: Choose your subject</p>
-              <label>Subject / Topic</label>
-              <select value={subject} onChange={(e) => setSubject(e.target.value)}>
-                <option value="">Select subject</option>
-                {SUBJECT_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
-              </select>
+          {error && <div className="st-alert" role="alert">{error}</div>}
 
-              {subject === "Other" && (
-                <input
-                  value={customSubject}
-                  onChange={(e) => setCustomSubject(e.target.value)}
-                  placeholder="Custom subject"
-                />
-              )}
-
-              <p className="fc-step-label">Step 2: Add study content</p>
-              <div className="tab-group fc-tab-group-like-cq">
-                <button
-                  type="button"
-                  className={`tab ${activeTab === "textContent" ? "active" : ""}`}
-                  onClick={() => setActiveTab("textContent")}
-                >
-                  Enter Text
-                </button>
-                <button
-                  type="button"
-                  className={`tab ${activeTab === "fileContent" ? "active" : ""}`}
-                  onClick={() => setActiveTab("fileContent")}
-                >
-                  Upload File
-                </button>
-              </div>
-
-              {activeTab === "textContent" && (
-                <div className="tab-content active slide-in fc-tab-content-like-cq">
-                  <textarea
-                    value={text}
-                    onChange={(e) => setText(e.target.value)}
-                    placeholder="Extracted text appears here (editable)"
-                  />
-                </div>
-              )}
-
-              {activeTab === "fileContent" && (
-                <div className="tab-content active slide-in fc-tab-content-like-cq">
-                  <div
-                    className={`upload-zone fc-upload-zone-like-cq ${dragOver ? "drag-over" : ""}`}
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      setDragOver(true);
-                    }}
-                    onDragLeave={(e) => {
-                      e.preventDefault();
-                      setDragOver(false);
-                    }}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      setDragOver(false);
-                      const file = e.dataTransfer.files?.[0];
-                      if (file) extractText(file);
-                    }}
-                  >
-                    <div className="upload-icon"><FontAwesomeIcon icon={faFilePdf} /></div>
-                    <div className="upload-text">Upload your study materials</div>
-                    <div className="upload-description">PDF, DOCX, PPTX, or TXT</div>
-
-                    <input
-                      ref={fileRef}
-                      className="hidden-file-input"
-                      type="file"
-                      accept=".pdf,.docx,.pptx,.txt"
-                      onChange={(e) => extractText(e.target.files?.[0])}
-                    />
-
-                    <button
-                      type="button"
-                      className="select-file-button"
-                      onClick={() => fileRef.current?.click()}
-                      disabled={isExtracting}
-                    >
-                      {isExtracting ? "Extracting..." : "Select file"}
-                    </button>
-
-                    {fileNameDisplay && <span className="file-name-display">{fileNameDisplay}</span>}
+          {cards.length && !isProcessing ? (
+            <div className="st-card" style={{ textAlign: "center" }}>
+              <h2>Your {cards.length} cards are not saved yet</h2>
+              <button type="button" className="st-btn is-primary" onClick={() => saveDeck(cards)}>Try saving again</button>
+              <button type="button" className="st-link" onClick={() => setCards([])}>Start over</button>
+            </div>
+          ) : (
+            <form onSubmit={generate} noValidate>
+              <section className="st-card">
+                <h2>Study material</h2>
+                <Segmented label="Material source" value={activeTab} onChange={setActiveTab} options={[
+                  ["fileContent", "File", faCloudUploadAlt],
+                  ["textContent", "Text", faKeyboard],
+                ]} />
+                {activeTab === "fileContent" ? (
+                  <div>
+                    <DropZone inputRef={fileRef} accept=".pdf,.docx,.pptx,.txt" onFile={extractText}
+                      busy={isExtracting} fileName={fileNameDisplay} hint="PDF, DOCX, PPTX or TXT, up to 10 MB" />
                   </div>
-                </div>
-              )}
+                ) : (
+                  <div>
+                    <textarea className="st-input is-tall" aria-label="Study text" value={text}
+                      onChange={(e) => setText(e.target.value)} placeholder="Paste your notes here…" />
+                  </div>
+                )}
+              </section>
 
-              <label>Custom Prompt (optional)</label>
-              <textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="Extra instructions for AI" />
-
-              <p className="fc-step-label">Step 3: Configure and generate</p>
-              <div className="fc-row two">
-                <div>
-                  <label>Number of cards</label>
-                  <input type="number" min="1" max="25" value={numCards} onChange={(e) => setNumCards(e.target.value)} />
-                </div>
-                <div>
-                  <label>Difficulty</label>
-                  <select value={difficulty} onChange={(e) => setDifficulty(e.target.value)}>
-                    <option value="beginner">Beginner</option>
-                    <option value="intermediate">Intermediate</option>
-                    <option value="exam">Exam</option>
+              <section className="st-card">
+                <h2>Your deck</h2>
+                <label className="st-field">
+                  <span>Subject</span>
+                  <select className="st-input" value={subject} onChange={(e) => setSubject(e.target.value)}>
+                    <option value="">Select a subject</option>
+                    {SUBJECT_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
                   </select>
+                </label>
+                {subject === "Other" && (
+                  <input className="st-input" style={{ marginTop: 10 }} aria-label="Your subject"
+                    value={customSubject} onChange={(e) => setCustomSubject(e.target.value)} placeholder="Your subject" />
+                )}
+                <div className="st-field">
+                  <span>Number of cards</span>
+                  <Segmented label="Number of cards" value={Number(numCards)} onChange={setNumCards}
+                    options={[5, 10, 15, 20, 25].map((n) => [n, n])} />
                 </div>
-              </div>
+                <div className="st-field">
+                  <span>Difficulty</span>
+                  <Segmented label="Difficulty" value={difficulty} onChange={setDifficulty} options={[
+                    ["beginner", "Beginner"], ["intermediate", "Intermediate"], ["exam", "Exam"],
+                  ]} />
+                </div>
+                <label className="st-field">
+                  <span>Anything else? (optional)</span>
+                  <textarea className="st-input" value={prompt} maxLength={1500} onChange={(e) => setPrompt(e.target.value)}
+                    placeholder="e.g. Focus on definitions" />
+                </label>
+              </section>
 
-              <button className="fc-primary" type="submit" disabled={isGenerating || isExtracting}>
-                {isGenerating ? "Generating..." : "Generate Flashcards"}
+              <button className="st-btn is-primary is-big" type="submit" disabled={isProcessing}>
+                Generate flashcards
               </button>
             </form>
-
-            {info && <p className="fc-info">{info}</p>}
-            {error && <p className="fc-error">{error}</p>}
-          </article>
-
-          <aside className="fc-panel fc-preview-panel">
-            <h2>Preview</h2>
-            {!cards.length && <p className="fc-muted">Generated flashcards will appear here.</p>}
-
-            <div className="fc-preview-list">
-              {cards.map((card, idx) => (
-                <article key={`${idx}-${card.question}`} className="fc-preview-item">
-                  <p><strong>Q:</strong> {card.question}</p>
-                  <p><strong>A:</strong> {card.answer}</p>
-                </article>
-              ))}
-            </div>
-
-            {!!cards.length && (
-              <button className="fc-primary" onClick={saveDeck} disabled={isSaving}>
-                {isSaving ? "Saving..." : "Save Deck"}
-              </button>
-            )}
-          </aside>
-        </section>
+          )}
         </div>
       </main>
     </AppShell>
