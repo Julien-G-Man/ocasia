@@ -4,6 +4,7 @@ from . import views
 
 urlpatterns = [
     path("quiz/generate/",                  views.QuizGenerateView.as_view(),       name="generate_quiz_api"),
+    path("quiz/quick/",                     views.QuickQuizView.as_view(),          name="quick_quiz"),
     path("quiz/generated/<uuid:quiz_id>/",  views.GeneratedQuizView.as_view(),      name="generated_quiz"),
     path("quiz/extract-text/",              views.QuizExtractTextView.as_view(),    name="extract_text"),
     path("quiz/ajax-extract-text/",         views.QuizExtractTextView.as_view(),    name="ajax_extract_text"),
