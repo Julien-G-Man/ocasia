@@ -1,8 +1,9 @@
 import logging
 import threading
 
+from django.db import IntegrityError
 from django.utils import timezone
-from rest_framework import status
+from rest_framework import serializers, status
 from rest_framework.authtoken.models import Token
 from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -18,12 +19,17 @@ from .serializers import (
     ResendVerificationSerializer,
     UpdateProfileSerializer,
     StudyProfileSerializer,
+    RequestEmailChangeSerializer,
+    ConfirmEmailChangeSerializer,
+    email_available,
     ChangePasswordSerializer,
     RequestPasswordResetSerializer,
     ConfirmPasswordResetSerializer,
     user_to_dict,
 )
 from .throttles import (
+    EmailChangeThrottle,
+    EmailConfirmThrottle,
     LoginAccountIPThrottle,
     LoginAccountThrottle,
     LoginIPThrottle,
@@ -34,7 +40,13 @@ from .throttles import (
     SignupThrottle,
     client_ip,
 )
-from .services import EmailDeliveryError, send_password_reset_email, send_verification_email
+from .services import (
+    EmailDeliveryError,
+    send_email_change_confirmation,
+    send_email_change_warning,
+    send_password_reset_email,
+    send_verification_email,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -238,6 +250,73 @@ class StudyProfileView(APIView):
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
         user = serializer.save()
         return Response({"user": user_to_dict(user)}, status=status.HTTP_200_OK)
+
+
+def _send_email_change_link(user):
+    # Nothing is sent to an address another account holds; the caller cannot tell.
+    if email_available(user.pending_email, user):
+        _send_in_background(send_email_change_confirmation, user)
+
+
+class EmailChangeView(ThrottledAPIView):
+    """POST asks to change the account email; DELETE cancels the request."""
+    permission_classes = [IsAuthenticated]
+
+    def get_throttles(self):
+        return [EmailChangeThrottle()] if self.request.method == "POST" else []
+
+    def post(self, request):
+        serializer = RequestEmailChangeSerializer(instance=request.user, data=request.data)
+        if not serializer.is_valid():
+            detail = next(iter(serializer.errors.values()))[0]
+            return Response({"detail": detail}, status=status.HTTP_400_BAD_REQUEST)
+        user = serializer.save()
+        _send_email_change_link(user)
+        # An address that was never verified may be a stranger's, so it gets no warning.
+        if user.is_email_verified:
+            _send_in_background(send_email_change_warning, user)
+        return Response({"user": user_to_dict(user)}, status=status.HTTP_200_OK)
+
+    def delete(self, request):
+        user = request.user
+        user.pending_email, user.pending_email_requested_at = "", None
+        user.save(update_fields=["pending_email", "pending_email_requested_at"])
+        return Response({"user": user_to_dict(user)}, status=status.HTTP_200_OK)
+
+
+class ResendEmailChangeView(ThrottledAPIView):
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [EmailChangeThrottle]
+
+    def post(self, request):
+        if not request.user.pending_email:
+            return Response({"detail": "There is no email change waiting."}, status=status.HTTP_400_BAD_REQUEST)
+        _send_email_change_link(request.user)
+        return Response({"detail": "Sent."}, status=status.HTTP_200_OK)
+
+
+class ConfirmEmailChangeView(ThrottledAPIView):
+    """Public: the link may be opened where the student is not signed in. A POST, so scanners cannot confirm."""
+    permission_classes = [AllowAny]
+    throttle_classes = [EmailConfirmThrottle]
+
+    def post(self, request):
+        serializer = ConfirmEmailChangeSerializer(data=request.data)
+        invalid = {"detail": "This link is invalid or has expired."}
+        if not serializer.is_valid():
+            return Response(invalid, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            user = serializer.save()
+        except serializers.ValidationError as exc:
+            detail = exc.detail["detail"]
+            return Response({"detail": str(detail[0] if isinstance(detail, list) else detail)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        except IntegrityError:
+            return Response({"detail": "That address is no longer available."}, status=status.HTTP_400_BAD_REQUEST)
+
+        Token.objects.filter(user=user).delete()  # sign out everywhere
+        logger.info("Email changed for user id %s", user.pk)
+        return Response({"detail": "Your email has been changed.", "user_id": user.pk}, status=status.HTTP_200_OK)
 
 
 class ChangePasswordView(APIView):

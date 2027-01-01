@@ -233,6 +233,8 @@ REST_FRAMEWORK = {
         "reset_email": "3/hour",
         "reset_confirm": "50/hour",
         "resend": "5/hour",
+        "email_change": "5/hour",
+        "email_confirm": "50/hour",
         # AI cost limits, per user (apps/core/ai_limits.py)
         "ai_generate": "20/hour",
         "ai_chat": "60/hour",

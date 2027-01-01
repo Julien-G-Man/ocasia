@@ -82,3 +82,12 @@ class ResendThrottle(SimpleRateThrottle):
 
     def get_cache_key(self, request, view):
         return self.cache_format % {"scope": self.scope, "ident": request.user.pk}
+
+
+class EmailChangeThrottle(ResendThrottle):
+    """Per account: limits password guesses and mail sent to addresses the caller names."""
+    scope = "email_change"
+
+
+class EmailConfirmThrottle(_IPThrottle):
+    scope = "email_confirm"

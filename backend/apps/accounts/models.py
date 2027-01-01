@@ -72,6 +72,10 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     is_donor = models.BooleanField(default=False)
 
+    # A new address waiting to be confirmed; `email` is unchanged until then.
+    pending_email = models.EmailField(blank=True)
+    pending_email_requested_at = models.DateTimeField(null=True, blank=True)
+
     # Study details, self-reported: never use them to decide access.
     class StudyLevel(models.TextChoices):
         HIGH_SCHOOL = "high_school", "High school"

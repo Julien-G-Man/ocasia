@@ -1,0 +1,9 @@
+{% autoescape off %}Hi {{ name }},
+
+Confirm that you want to use this address for your {{ site_name }} account by opening this link:
+
+{{ confirm_link }}
+
+The link expires in 1 hour. If you did not ask for this, ignore this email.
+
+The {{ site_name }} Team{% endautoescape %}

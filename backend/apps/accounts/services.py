@@ -5,7 +5,7 @@ from django.conf import settings
 from django.contrib.auth.tokens import PasswordResetTokenGenerator
 from django.template.loader import render_to_string
 from django.utils.encoding import force_bytes
-from django.utils.http import urlencode, urlsafe_base64_encode
+from django.utils.http import base36_to_int, urlencode, urlsafe_base64_encode
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +35,28 @@ class _EmailVerificationTokens(PasswordResetTokenGenerator):
 
 
 email_verification_tokens = _EmailVerificationTokens()
+
+
+EMAIL_CHANGE_SECONDS = 60 * 60
+
+
+class _EmailChangeTokens(PasswordResetTokenGenerator):
+    """Dies on use, on cancel, on a newer request, on a password change and after an hour."""
+    key_salt = "apps.accounts.services.EmailChangeTokens"
+
+    def _make_hash_value(self, user, timestamp):
+        requested = user.pending_email_requested_at
+        return (f"{user.pk}{user.email}{user.pending_email}{user.password}"
+                f"{requested.timestamp() if requested else ''}{timestamp}")
+
+    def check_token(self, user, token):
+        if not super().check_token(user, token):
+            return False
+        made = base36_to_int(token.split("-")[0])
+        return self._num_seconds(self._now()) - made <= EMAIL_CHANGE_SECONDS
+
+
+email_change_tokens = _EmailChangeTokens()
 
 
 # ─── Delivery ─────────────────────────────────────────────────────────────────
@@ -126,4 +148,29 @@ def send_password_reset_email(user) -> None:
         to_email=user.email,
         template_prefix="accounts/emails/password_reset",
         context=context,
+    )
+
+
+def send_email_change_confirmation(user) -> None:
+    """Email the confirmation link to the new address."""
+    query = urlencode({"uid": get_uid(user), "token": email_change_tokens.make_token(user)})
+    send_templated_email(
+        subject=f"Confirm your new {settings.SITE_NAME} email",
+        to_email=user.pending_email,
+        template_prefix="accounts/emails/email_change_confirm",
+        context={
+            "site_name": settings.SITE_NAME,
+            "name": user.username,
+            "confirm_link": f"{settings.FRONTEND_URL.rstrip('/')}/auth/confirm-email-change?{query}",
+        },
+    )
+
+
+def send_email_change_warning(user) -> None:
+    """Tell the current address that a change was asked for."""
+    send_templated_email(
+        subject=f"Your {settings.SITE_NAME} email is about to change",
+        to_email=user.email,
+        template_prefix="accounts/emails/email_change_warning",
+        context={"site_name": settings.SITE_NAME, "name": user.username, "new_email": user.pending_email},
     )
