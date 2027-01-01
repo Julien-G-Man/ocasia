@@ -4,7 +4,7 @@ import AppShell from "../../components/AppShell/AppShell";
 import "./Clash.css";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faCloudUploadAlt, faKeyboard, faUser, faUsers } from "@fortawesome/free-solid-svg-icons";
-import { DropZone, Segmented, Working } from "../../components/StudyUI";
+import { DropZone, Segmented, Working, topicFromFile } from "../../components/StudyUI";
 
 const DJANGO_API_URL = import.meta.env.VITE_DJANGO_API_URL;
 
@@ -13,6 +13,7 @@ export default function ClashCreate() {
   const [searchParams] = useSearchParams();
   const token = localStorage.getItem("auth_token");
   const fileInputRef = useRef(null);
+  const autoTopic = useRef("");
 
   useEffect(() => {
     if (!token) navigate("/auth/login");
@@ -57,6 +58,11 @@ export default function ClashCreate() {
       if (data.text) {
         setStudyText(data.text);
         setSourceTab("text");
+        // Replace the topic only if it is empty or came from an earlier file.
+        const previous = autoTopic.current;
+        const topic = topicFromFile(file.name);
+        autoTopic.current = topic;
+        setSubject((current) => (!current || current === previous ? topic : current));
       } else {
         setError("Could not extract text from this file.");
       }
