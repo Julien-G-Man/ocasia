@@ -48,6 +48,7 @@ const Quiz = () => {
                 quiz_data: quizData,
                 user_answers: userAnswers,
                 total_questions: allQuestions.length,
+                practice: Boolean(quizData.practice),
             }, AI_REQUEST);
             localStorage.removeItem(storageKey);
             navigate('/quiz/results', { state: { results: response.data } });

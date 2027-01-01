@@ -102,6 +102,8 @@ All three paths converge at the same `generate/` endpoint once `extractedText` i
 4. The session is persisted as `QuizSession`, caches are busted, and `TopicPerformance`/`QuizTopicSchedule` are updated.
 5. Result payload is returned to the frontend.
 
+**Retry missed questions:** the results page can replay the questions answered wrong or left blank. The frontend sends `practice: true`, so the retry is graded but not saved: no session, topic accuracy or schedule change.
+
 ## Quiz Settings
 
 | Setting | Range | Default |
