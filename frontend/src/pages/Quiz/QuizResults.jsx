@@ -127,6 +127,31 @@ const QuizResults = ({ user }) => {
     if (!results) return null;
 
     const { score, total, score_percent, details, subject } = results;
+    const missed = details.filter((detail) => !detail.is_correct);
+
+    const retryMissed = () => {
+        const questions = missed.map((detail) => ({
+            question: detail.question,
+            type: detail.options?.length ? 'mcq' : 'short',
+            options: detail.options || [],
+            answer: detail.correct_answer,
+            explanation: detail.explanation,
+        }));
+        const written = questions.filter((q) => q.type === 'short');
+        navigate('/quiz/play', {
+            state: {
+                quizData: {
+                    id: `retry-${Date.now()}`,
+                    subject,
+                    difficulty: results.difficulty,
+                    mcq_questions: questions.filter((q) => q.type === 'mcq'),
+                    short_questions: written,
+                    time_limit: Math.max(2, questions.length + written.length), // minutes
+                    practice: true,
+                },
+            },
+        });
+    };
 
     const handleCopy = (text, e) => {
         navigator.clipboard.writeText(text);
@@ -187,6 +212,7 @@ const QuizResults = ({ user }) => {
                         {score_percent >= 80 ? 'Excellent Work' : score_percent >= 50 ? 'Good Effort' : 'Time to Review'}
                     </h2>
                     <p>You completed <strong>{subject}</strong>. Here is your breakdown.</p>
+                    {results.practice && <p>Practice run: this score is not added to your progress.</p>}
 
                     <div className="results-metrics-grid">
                         <article className="results-metric">
@@ -202,6 +228,12 @@ const QuizResults = ({ user }) => {
                     <div className="results-progress-track">
                         <div className="results-progress-fill" style={{ width: `${score_percent}%` }} />
                     </div>
+
+                    {missed.length > 0 && (
+                        <button className="results-action-btn secondary-btn results-retry-btn" onClick={retryMissed}>
+                            Retry {missed.length} missed {missed.length === 1 ? 'question' : 'questions'}
+                        </button>
+                    )}
                 </section>
 
                 <section className="results-review-section">

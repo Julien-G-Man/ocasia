@@ -373,6 +373,12 @@
   transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
 }
 
+.results-retry-btn {
+  margin-top: 14px;
+  width: 100%;
+  cursor: pointer;
+}
+
 .results-action-btn:hover {
   background: var(--results-surface-alt);
   border-color: var(--results-accent);

@@ -218,8 +218,13 @@ async def submit_quiz(
     duration_minutes: int = 0,
     time_limit: int = 0,
     exam_mode: bool = False,
+    practice: bool = False,
 ) -> dict:
-    """Score a quiz, persist the session, and update performance/schedule data."""
+    """Score a quiz, persist the session, and update performance/schedule data.
+
+    A practice run (retrying missed questions) is only graded, so repeating
+    answers just seen can't raise a topic's accuracy or delay its review.
+    """
     mcq_questions = quiz_data.get("mcq_questions", []) or []
     short_questions = quiz_data.get("short_questions", []) or []
     all_questions = list(mcq_questions) + list(short_questions)
@@ -279,7 +284,10 @@ async def submit_quiz(
         "score_percent": score_percent,
         "details": details,
         "submitted_at": datetime.now(),
+        "practice": practice,
     }
+    if practice:
+        return results
 
     subject_clean = (quiz_data.get("subject", "General") or "General")[:100]
     await sync_to_async(QuizSession.objects.create, thread_sensitive=True)(
