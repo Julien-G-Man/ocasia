@@ -2,23 +2,18 @@ import React, { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
-    faArrowLeft, faArrowRight, faBook, faCheck, faComments, faGraduationCap,
-    faLayerGroup, faMagnifyingGlass, faPenToSquare, faSchool, faUserGraduate,
+    faArrowLeft, faArrowRight, faCheck, faGraduationCap,
+    faMagnifyingGlass, faSchool, faUserGraduate,
 } from '@fortawesome/free-solid-svg-icons';
 import { useAuth } from '../../context/AuthContext';
 import { PROGRAMMES, UNIVERSITIES, academicYear } from '../../data/studyOptions';
+import ReadyScreen from './ReadyScreen';
 import './Onboarding.css';
 
 const LEVELS = [
     { value: 'high_school', icon: faSchool, title: 'High school', text: 'Preparing for WASSCE and beyond' },
     { value: 'undergraduate', icon: faGraduationCap, title: 'University', text: 'Working towards a first degree' },
     { value: 'postgraduate', icon: faUserGraduate, title: 'Postgraduate', text: "Master's, PhD or a professional course" },
-];
-
-const NEXT_MOVES = [
-    { path: '/quiz/create', icon: faPenToSquare, title: 'Take a quiz', text: 'Turn your notes into questions' },
-    { path: '/ai-tutor', icon: faComments, title: 'Ask Socrates', text: 'Work through something tricky' },
-    { path: '/flashcards/create', icon: faLayerGroup, title: 'Make flashcards', text: 'Remember it until exam day' },
 ];
 
 /** A searchable list; whatever is typed can be used if it isn't listed. */
@@ -152,23 +147,7 @@ const Onboarding = () => {
             </header>
 
             {done ? (
-                <section className="ob-body" key="done">
-                    <div className="ob-badge"><FontAwesomeIcon icon={faBook} /></div>
-                    <h1>You're all set, {user?.username}</h1>
-                    <p className="ob-lead">Where would you like to start?</p>
-                    <div className="ob-cards">
-                        {NEXT_MOVES.map(({ path, icon, title, text }) => (
-                            <button type="button" className="ob-card" key={path} onClick={() => navigate(path)}>
-                                <i><FontAwesomeIcon icon={icon} /></i>
-                                <strong>{title}</strong>
-                                <span>{text}</span>
-                            </button>
-                        ))}
-                    </div>
-                    <button type="button" className="ob-primary" onClick={leave}>
-                        Go to dashboard <FontAwesomeIcon icon={faArrowRight} />
-                    </button>
-                </section>
+                <ReadyScreen username={user?.username} onDashboard={leave} />
             ) : (
                 <form className="ob-form" onSubmit={next}>
                     <section className="ob-body" key={step}>
