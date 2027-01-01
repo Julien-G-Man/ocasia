@@ -10,11 +10,10 @@ from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from asgiref.sync import sync_to_async
 from rest_framework.authentication import TokenAuthentication
 from rest_framework.exceptions import AuthenticationFailed
-from django.utils import timezone
 from django.db import transaction
 from django.db.models import Count, Q
 from .models import Deck, Flashcard
-from .scheduling import update_sm2
+from .scheduling import due_before, review
 from .serializers import (
     GenerateFlashcardsRequestSerializer,
     SaveDeckRequestSerializer,
@@ -211,10 +210,9 @@ def get_decks(request):
         return auth_error
 
     try:
-        now = timezone.now()
         decks = Deck.objects.filter(user=user).annotate(
             card_count=Count("cards"),
-            due_today=Count("cards", filter=Q(cards__next_review__lte=now)),
+            due_today=Count("cards", filter=Q(cards__next_review__lt=due_before())),
         ).order_by("-created_at")
 
         # Pagination support
@@ -325,12 +323,13 @@ def get_deck_cards(request, deck_id):
         cards = Flashcard.objects.filter(
             deck_id=deck_id,
             deck__user=user,
-        ).values("id", "question", "answer")
+        ).order_by("next_review", "id").values("id", "question", "answer", "next_review")
 
+        cutoff = due_before()
         return JsonResponse(
             {
                 "title": deck.title,
-                "cards": list(cards),
+                "cards": [{**card, "due": card.pop("next_review") < cutoff} for card in cards],
             }
         )
     except Exception:
@@ -360,7 +359,7 @@ def review_flashcard(request):
             deck__user=user,
         )
 
-        update_sm2(card, payload["quality"])
+        review(card, payload["quality"])
         return JsonResponse({"status": "updated"})
     except Flashcard.DoesNotExist:
         return JsonResponse({"error": "Flashcard not found"}, status=404)

@@ -1,5 +1,19 @@
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 from django.utils import timezone
+
+
+def due_before():
+    """Cards are due by the day, so one scheduled for this evening counts all day."""
+    tomorrow = timezone.localdate() + timedelta(days=1)
+    return timezone.make_aware(datetime.combine(tomorrow, time.min))
+
+
+def review(card, quality: int):
+    """Apply a study rating. Remembering a card before it is due is practice only,
+    so cramming can't push its next review further away."""
+    if quality >= 3 and card.next_review >= due_before():
+        return
+    update_sm2(card, quality)
 
 
 def update_sm2(card, quality: int):
