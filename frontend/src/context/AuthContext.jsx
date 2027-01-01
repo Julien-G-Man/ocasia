@@ -23,6 +23,10 @@ export const AuthProvider = ({ children }) => {
     if (storedUser && token) {
       setUser(storedUser);
       setIsAuthenticated(true);
+      // The stored copy can be older than the account, e.g. without study details.
+      authService.fetchMe()
+        .then((fresh) => { if (localStorage.getItem("auth_token") === token) setUser(fresh); })
+        .catch(() => {});
     } else {
       localStorage.removeItem("auth_token");
       localStorage.removeItem("user");
@@ -115,8 +119,8 @@ export const AuthProvider = ({ children }) => {
   // The backend emails the reset link itself; the browser never sees the token.
   const requestPasswordReset = (email) => authService.requestPasswordReset(email);
 
-  const updateProfile = async (username, email) => {
-    const { user } = await authService.updateProfile(username, email);
+  const updateProfile = async (username) => {
+    const { user } = await authService.updateProfile(username);
     setUser(user);
     return { user };
   };
@@ -125,6 +129,10 @@ export const AuthProvider = ({ children }) => {
     const { user } = await authService.uploadProfileImage(file);
     setUser(user);
     return { user };
+  };
+
+  const saveStudyProfile = async (details) => {
+    setUser(await authService.saveStudyProfile(details));
   };
 
   const changePassword = async (old_password, new_password) => {
@@ -150,6 +158,8 @@ export const AuthProvider = ({ children }) => {
     resendVerificationEmail,
     requestPasswordReset,
     updateProfile,
+    saveStudyProfile,
+    setAccount: setUser,
     uploadProfileImage,
     changePassword,
     getUserRole,

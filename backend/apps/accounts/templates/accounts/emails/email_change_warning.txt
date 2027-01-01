@@ -1,0 +1,7 @@
+{% autoescape off %}Hi {{ name }},
+
+Someone signed in to your {{ site_name }} account asked to change its email to {{ new_email }}.
+
+If that was you, there is nothing to do here. If it was not, change your password now, which stops the change, and contact us.
+
+The {{ site_name }} Team{% endautoescape %}

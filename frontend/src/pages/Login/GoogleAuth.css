@@ -3,10 +3,10 @@
 .auth-divider {
   display: flex;
   align-items: center;
-  margin: 24px 0;
+  margin: 20px 0;
   color: #718096;
   font-size: 0.875rem;
-  text-transform: uppercase;
+  text-transform: none;
   letter-spacing: 0.5px;
 }
 
@@ -23,6 +23,8 @@
 }
 
 .google-auth-wrapper {
+  display: flex;
+  justify-content: center;
   margin-bottom: 24px;
 }
 

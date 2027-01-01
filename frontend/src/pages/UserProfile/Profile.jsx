@@ -1,7 +1,8 @@
 import React, { useEffect, useState, useRef } from 'react';
 import AppShell from '../../components/AppShell/AppShell';
 import { useAuth } from '../../context/AuthContext';
-import { useTheme } from '../../context/ThemeContext';
+import StudyProfileForm from '../../components/StudyProfileForm';
+import EmailChange from '../../components/EmailChange';
 import { useNavigate } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
@@ -9,16 +10,13 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 import './Profile.css';
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 const Profile = ({ ShellComponent = AppShell }) => {
   const navigate = useNavigate();
   const { user, isAuthenticated, isLoading, updateProfile, uploadProfileImage, changePassword } = useAuth();
-  const { theme, toggleTheme } = useTheme();
 
   // ── Profile form ────────────────────────────────────────────
   const [form,     setForm]     = useState({ username: '', email: '' });
-  const [errors,   setErrors]   = useState({ username: '', email: '' });
+  const [errors,   setErrors]   = useState({ username: '' });
   const [dirty,    setDirty]    = useState(false);
   const [saving,   setSaving]   = useState(false);
   const [profMsg,  setProfMsg]  = useState({ ok: '', err: '' });
@@ -44,17 +42,14 @@ const Profile = ({ ShellComponent = AppShell }) => {
   useEffect(() => {
     if (user) {
       setForm({ username: user.username || '', email: user.email || '' });
-      setErrors({ username: '', email: '' });
+      setErrors({ username: '' });
       setDirty(false);
     }
   }, [user]);
 
   // ── Track dirty state ────────────────────────────────────────
   useEffect(() => {
-    setDirty(
-      form.username.trim() !== (user?.username || '') ||
-      form.email.trim()    !== (user?.email    || '')
-    );
+    setDirty(form.username.trim() !== (user?.username || ''));
   }, [form, user]);
 
   // ── Validation ───────────────────────────────────────────────
@@ -62,9 +57,6 @@ const Profile = ({ ShellComponent = AppShell }) => {
     if (name === 'username') {
       if (!value.trim())          return 'Username cannot be blank.';
       if (value.trim().length > 50) return 'Username is too long (max 50 chars).';
-    }
-    if (name === 'email') {
-      if (!EMAIL_RE.test(value.trim())) return 'Enter a valid email address.';
     }
     return '';
   };
@@ -75,24 +67,23 @@ const Profile = ({ ShellComponent = AppShell }) => {
     setErrors(s => ({ ...s, [name]: validate(name, value) }));
   };
 
-  const formValid = !validate('username', form.username) && !validate('email', form.email);
+  const formValid = !validate('username', form.username);
 
   // ── Submit handlers ──────────────────────────────────────────
   const handleProfileSubmit = async (e) => {
     e.preventDefault();
     const usernameErr = validate('username', form.username);
-    const emailErr    = validate('email',    form.email);
-    setErrors({ username: usernameErr, email: emailErr });
-    if (usernameErr || emailErr) return;
+    setErrors({ username: usernameErr });
+    if (usernameErr) return;
 
     setSaving(true);
     setProfMsg({ ok: '', err: '' });
     try {
-      await updateProfile(form.username.trim(), form.email.trim());
+      await updateProfile(form.username.trim());
       setProfMsg({ ok: 'Profile updated successfully.', err: '' });
       setDirty(false);
     } catch (err) {
-      const msg = err?.email?.[0] || err?.detail || err?.message || 'Update failed.';
+      const msg = err?.username?.[0] || err?.detail || err?.message || 'Update failed.';
       setProfMsg({ ok: '', err: msg });
     } finally {
       setSaving(false);
@@ -181,7 +172,7 @@ const Profile = ({ ShellComponent = AppShell }) => {
               {/* Account info */}
               <div className="db-card">
                 <p className="db-section-label">Account Information</p>
-                <form className="db-form" onSubmit={handleProfileSubmit}>
+                <form id="account-form" className="db-form" onSubmit={handleProfileSubmit}>
                   <div className="db-form-row">
                     <div className="db-field">
                       <label htmlFor="username">Username</label>
@@ -203,72 +194,30 @@ const Profile = ({ ShellComponent = AppShell }) => {
                         name="email"
                         type="email"
                         value={form.email}
-                        onChange={handleFormChange}
+                        readOnly
                       />
-                      {errors.email
-                        ? <span className="db-feedback db-feedback-err"><FontAwesomeIcon icon={faExclamationCircle} /> {errors.email}</span>
-                        : form.email.trim() && <span className="db-feedback db-feedback-ok"><FontAwesomeIcon icon={faCheckCircle} /> Valid email</span>}
                     </div>
                   </div>
-
-                  <div className="db-actions">
-                    <button
-                      type="submit"
-                      className="db-btn db-btn-primary"
-                      disabled={saving || !dirty || !formValid}
-                    >
-                      {saving ? 'Saving…' : 'Save Changes'}
-                    </button>
-                  </div>
                 </form>
+                <EmailChange>
+                  <button
+                    type="submit"
+                    form="account-form"
+                    className="db-btn db-btn-primary"
+                    disabled={saving || !dirty || !formValid}
+                  >
+                    {saving ? 'Saving…' : 'Save Changes'}
+                  </button>
+                </EmailChange>
               </div>
 
-              {/* Password */}
               <div className="db-card">
-                <p className="db-section-label">Change Password</p>
-                <form className="db-form" onSubmit={handlePasswordSubmit}>
-                  <div className="db-field">
-                    <label htmlFor="old_password">Current Password</label>
-                    <input
-                      id="old_password"
-                      name="old_password"
-                      type="password"
-                      value={pwForm.old_password}
-                      placeholder="••••••••"
-                      onChange={(e) => setPwForm(s => ({ ...s, old_password: e.target.value }))}
-                    />
-                  </div>
-                  <div className="db-form-row">
-                    <div className="db-field">
-                      <label htmlFor="new_password">New Password</label>
-                      <input
-                        id="new_password"
-                        name="new_password"
-                        type="password"
-                        value={pwForm.new_password}
-                        placeholder="Min 8 characters"
-                        onChange={(e) => setPwForm(s => ({ ...s, new_password: e.target.value }))}
-                      />
-                    </div>
-                    <div className="db-field">
-                      <label htmlFor="confirm">Confirm New Password</label>
-                      <input
-                        id="confirm"
-                        name="confirm"
-                        type="password"
-                        value={pwForm.confirm}
-                        placeholder="••••••••"
-                        onChange={(e) => setPwForm(s => ({ ...s, confirm: e.target.value }))}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="db-actions">
-                    <button type="submit" className="db-btn db-btn-primary" disabled={pwSaving}>
-                      {pwSaving ? 'Updating…' : 'Change Password'}
-                    </button>
-                  </div>
-                </form>
+                <p className="db-section-label">Study Details</p>
+                {/* Remounts when fresher details arrive, so the fields match them. */}
+                <StudyProfileForm
+                  key={[user?.study_level, user?.university, user?.programme, user?.year_level, user?.graduation_year].join('|')}
+                  onSaved={() => setProfMsg({ ok: 'Study details saved.', err: '' })}
+                />
               </div>
             </div>
 
@@ -332,21 +281,50 @@ const Profile = ({ ShellComponent = AppShell }) => {
                 </form>
               </div>
 
-              {/* Preferences */}
+              {/* Password */}
               <div className="db-card">
-                <p className="db-section-label">Preferences</p>
-                <div className="db-theme-row">
-                  <span>Theme</span>
-                  <div className="db-theme-controls">
-                    <span className="db-badge db-badge-gray">{theme}</span>
-                    <button
-                      className="db-btn db-btn-ghost db-btn-sm"
-                      onClick={toggleTheme}
-                    >
-                      Toggle
+                <p className="db-section-label">Change Password</p>
+                <form className="db-form" onSubmit={handlePasswordSubmit}>
+                  <div className="db-field">
+                    <label htmlFor="old_password">Current Password</label>
+                    <input
+                      id="old_password"
+                      name="old_password"
+                      type="password"
+                      value={pwForm.old_password}
+                      placeholder="••••••••"
+                      onChange={(e) => setPwForm(s => ({ ...s, old_password: e.target.value }))}
+                    />
+                  </div>
+                  <div className="db-field">
+                    <label htmlFor="new_password">New Password</label>
+                    <input
+                      id="new_password"
+                      name="new_password"
+                      type="password"
+                      value={pwForm.new_password}
+                      placeholder="Min 8 characters"
+                      onChange={(e) => setPwForm(s => ({ ...s, new_password: e.target.value }))}
+                    />
+                  </div>
+                  <div className="db-field">
+                    <label htmlFor="confirm">Confirm New Password</label>
+                    <input
+                      id="confirm"
+                      name="confirm"
+                      type="password"
+                      value={pwForm.confirm}
+                      placeholder="••••••••"
+                      onChange={(e) => setPwForm(s => ({ ...s, confirm: e.target.value }))}
+                    />
+                  </div>
+
+                  <div className="db-actions">
+                    <button type="submit" className="db-btn db-btn-primary" disabled={pwSaving}>
+                      {pwSaving ? 'Updating…' : 'Change Password'}
                     </button>
                   </div>
-                </div>
+                </form>
               </div>
             </aside>
           </div>

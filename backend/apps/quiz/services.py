@@ -166,7 +166,7 @@ async def generate_quiz(
     if difficulty not in {"easy", "medium", "hard"}:
         difficulty = "medium"
     source_type = str(source_type or "text").lower()
-    source_type = source_type if source_type in {"text", "file", "youtube", "retrieval"} else "text"
+    source_type = source_type if source_type in {"text", "file", "youtube", "retrieval", "request"} else "text"
     source_title = str(source_title or "")
 
     prompt = build_quiz_prompt(
@@ -193,10 +193,26 @@ async def generate_quiz(
             data = {"mcq_questions": data, "short_questions": []}
     if not isinstance(data, dict):
         raise QuizGenerationError("AI returned an unreadable quiz format.")
+    if source_type == "request":
+        # The model picked the topic; history and weak areas are filed under it.
+        subject = " ".join(str(data.get("subject") or "").split())[:100] or subject
     return _normalize_questions(
         data, subject=subject, difficulty=difficulty, study_text=study_text,
         num_mcq=num_mcq, num_short=num_short,
     )
+
+
+def describe_student(user) -> str:
+    """Level and programme for the model; nothing that names the student."""
+    if user.study_level == "high_school":
+        return "A high school student preparing for WASSCE."
+    parts = [
+        "A postgraduate student" if user.study_level == "postgraduate" else "A university student",
+        f"in level {user.year_level}" if user.year_level else "",
+        f"studying {user.programme}" if user.programme else "",
+        f"at {user.university}" if user.university else "",
+    ]
+    return " ".join(part for part in parts if part) + "."
 
 
 async def evaluate_short_answer(question: str, correct_answer: str, user_answer: str) -> dict:

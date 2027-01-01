@@ -9,6 +9,10 @@ from .views import (
     RequestPasswordResetView,
     ConfirmPasswordResetView,
     UpdateProfileView,
+    StudyProfileView,
+    EmailChangeView,
+    ResendEmailChangeView,
+    ConfirmEmailChangeView,
     ChangePasswordView,
     UploadProfileImageView,
     DebugUsers,
@@ -38,6 +42,10 @@ urlpatterns = [
     # ── Profile ───────────────────────────────────────────────────────────────
     path("profile/",                   ProfileView.as_view(),             name="profile"),
     path("profile/update-profile/",       UpdateProfileView.as_view(),       name="auth-update-profile"),
+    path("profile/email/",             EmailChangeView.as_view(),         name="profile-email"),
+    path("profile/email/resend/",      ResendEmailChangeView.as_view(),   name="profile-email-resend"),
+    path("auth/confirm-email-change/", ConfirmEmailChangeView.as_view(),  name="auth-confirm-email-change"),
+    path("profile/study/",             StudyProfileView.as_view(),        name="profile-study"),
     path("profile/upload-profile-image/", UploadProfileImageView.as_view(),  name="auth-upload-image"),
     
     # Tests

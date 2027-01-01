@@ -11,16 +11,20 @@ import {
   faEyeSlash,
   faCheckCircle,
   faTriangleExclamation,
+  faBolt,
+  faLayerGroup,
+  faChartColumn,
+  faComments,
 } from '@fortawesome/free-solid-svg-icons';
 import '../Login/Login.css';
 import '../Login/GoogleAuth.css';
 
 // ── Brand-panel feature list ──────────────────────────────────────────────────
 const FEATURES = [
-  { icon: '⚡', label: 'AI-powered quiz generation from any document' },
-  { icon: '🃏', label: 'Smart flashcards with spaced repetition' },
-  { icon: '📊', label: 'Progress analytics & performance insights' },
-  { icon: '🤖', label: 'Personal AI tutor, available 24/7' },
+  { icon: faBolt, label: 'AI-powered quiz generation from any document' },
+  { icon: faLayerGroup, label: 'Smart flashcards with spaced repetition' },
+  { icon: faChartColumn, label: 'Progress analytics & performance insights' },
+  { icon: faComments, label: 'Personal AI tutor, available 24/7' },
 ];
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -31,15 +35,12 @@ const Signup = () => {
     username: '',
     email: '',
     password: '',
-    confirmPassword: '',
   });
   const [showPassword, setShowPassword]               = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isLoading, setIsLoading]                     = useState(false);
   const [error, setError]                             = useState('');
   const [validations, setValidations]                 = useState({
     passwordLength:   false,
-    passwordMatch:    false,
     emailValid:       false,
     usernameProvided: false,
   });
@@ -72,20 +73,13 @@ const Signup = () => {
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
-    validateField(name, value, { ...formData, [name]: value });
+    validateField(name, value);
   };
 
-  const validateField = (name, value, currentForm) => {
+  const validateField = (name, value) => {
     switch (name) {
       case 'password':
-        setValidations(prev => ({
-          ...prev,
-          passwordLength: value.length >= 8,
-          passwordMatch:  value === currentForm.confirmPassword || currentForm.confirmPassword === '',
-        }));
-        break;
-      case 'confirmPassword':
-        setValidations(prev => ({ ...prev, passwordMatch: value === currentForm.password }));
+        setValidations(prev => ({ ...prev, passwordLength: value.length >= 8 }));
         break;
       case 'email': {
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -102,9 +96,17 @@ const Signup = () => {
 
   const isFormValid = () =>
     validations.passwordLength &&
-    validations.passwordMatch &&
     validations.emailValid &&
     validations.usernameProvided;
+
+  // A guide only; the server decides what it accepts.
+  const { password } = formData;
+  const strength = [
+    password.length >= 8,
+    password.length >= 12,
+    /[a-z]/.test(password) && /[A-Z]/.test(password),
+    /[0-9]/.test(password) && /[^A-Za-z0-9]/.test(password),
+  ].filter(Boolean).length;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -118,7 +120,7 @@ const Signup = () => {
     setIsLoading(true);
     try {
       await signup(formData.email, formData.password, formData.username);
-      _redirectAfterAuth(false);
+      navigate('/auth/check-inbox', { replace: true, state: { from: location.state?.from?.pathname } });
     } catch (err) {
       setError(typeof err === 'string' ? err : err?.message || 'Signup failed. Please try again.');
     } finally {
@@ -151,7 +153,7 @@ const Signup = () => {
         <div className="auth-features">
           {FEATURES.map(({ icon, label }) => (
             <div className="auth-feature-item" key={label}>
-              <div className="auth-feature-icon" aria-hidden="true">{icon}</div>
+              <div className="auth-feature-icon" aria-hidden="true"><FontAwesomeIcon icon={icon} /></div>
               <span className="auth-feature-text">{label}</span>
             </div>
           ))}
@@ -163,7 +165,7 @@ const Signup = () => {
         <div className="auth-form-inner">
           <div className="auth-form-header">
             <h1>Create your account</h1>
-            <p>Join thousands of students studying smarter with Ocasia.</p>
+            <p>Free to start. It takes less than a minute.</p>
           </div>
 
           {/* Guest upsell banner */}
@@ -181,6 +183,22 @@ const Signup = () => {
               <span>{error}</span>
             </div>
           )}
+
+          {/* Google */}
+          <div className="google-auth-wrapper">
+            <GoogleLogin
+              onSuccess={handleGoogleSuccess}
+              onError={handleGoogleError}
+              size="large"
+              width="100%"
+              theme="outline"
+              text="signup_with"
+            />
+          </div>
+
+          <div className="auth-divider">
+            <span>or continue with email</span>
+          </div>
 
           {/* Form */}
           <form onSubmit={handleSubmit} className="auth-form" noValidate>
@@ -255,39 +273,11 @@ const Signup = () => {
                   <FontAwesomeIcon icon={showPassword ? faEyeSlash : faEye} />
                 </button>
               </div>
-              <p className={`auth-hint ${validations.passwordLength ? 'auth-hint--valid' : ''}`}>
-                <span className="auth-hint-dot">•</span> At least 8 characters
-              </p>
-            </div>
-
-            {/* Confirm Password */}
-            <div className="auth-field">
-              <label htmlFor="signup-confirm-password">Confirm password</label>
-              <div className="auth-input-wrap">
-                <FontAwesomeIcon icon={faLock} className="auth-input-icon" />
-                <input
-                  id="signup-confirm-password"
-                  name="confirmPassword"
-                  type={showConfirmPassword ? 'text' : 'password'}
-                  placeholder="Repeat your password"
-                  value={formData.confirmPassword}
-                  onChange={handleChange}
-                  autoComplete="new-password"
-                  disabled={isLoading}
-                  required
-                />
-                <button
-                  type="button"
-                  className="auth-pw-toggle"
-                  onClick={() => setShowConfirmPassword(v => !v)}
-                  disabled={isLoading}
-                  aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
-                >
-                  <FontAwesomeIcon icon={showConfirmPassword ? faEyeSlash : faEye} />
-                </button>
+              <div className="auth-strength" aria-hidden="true">
+                {[1, 2, 3, 4].map((n) => <span key={n} className={n <= strength ? 'is-on' : ''} />)}
               </div>
-              <p className={`auth-hint ${validations.passwordMatch ? 'auth-hint--valid' : ''}`}>
-                <span className="auth-hint-dot">•</span> Passwords match
+              <p className={`auth-hint ${validations.passwordLength ? 'auth-hint--valid' : ''}`}>
+                At least 8 characters
               </p>
             </div>
 
@@ -308,22 +298,10 @@ const Signup = () => {
             </button>
           </form>
 
-          {/* Divider */}
-          <div className="auth-divider">
-            <span>or</span>
-          </div>
-
-          {/* Google Sign-Up */}
-          <div className="google-auth-wrapper">
-            <GoogleLogin
-              onSuccess={handleGoogleSuccess}
-              onError={handleGoogleError}
-              size="large"
-              width="100%"
-              theme="outline"
-              text="signup_with"
-            />
-          </div>
+          <p className="auth-terms">
+            By creating an account you agree to our <Link to="/terms-of-service">Terms of Service</Link>{' '}
+            and <Link to="/privacy-policy">Privacy Policy</Link>.
+          </p>
 
           {/* Footer */}
           <footer className="auth-form-footer">

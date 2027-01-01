@@ -9,16 +9,20 @@ import {
   faEye,
   faEyeSlash,
   faTriangleExclamation,
+  faBolt,
+  faLayerGroup,
+  faChartColumn,
+  faComments,
 } from '@fortawesome/free-solid-svg-icons';
 import './Login.css';
 import './GoogleAuth.css';
 
 // ── Brand-panel feature list ──────────────────────────────────────────────────
 const FEATURES = [
-  { icon: '⚡', label: 'AI-powered quiz generation from any document' },
-  { icon: '🃏', label: 'Smart flashcards with spaced repetition' },
-  { icon: '📊', label: 'Progress analytics & performance insights' },
-  { icon: '🤖', label: 'Personal AI tutor, available 24/7' },
+  { icon: faBolt, label: 'AI-powered quiz generation from any document' },
+  { icon: faLayerGroup, label: 'Smart flashcards with spaced repetition' },
+  { icon: faChartColumn, label: 'Progress analytics & performance insights' },
+  { icon: faComments, label: 'Personal AI tutor, available 24/7' },
 ];
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -100,7 +104,7 @@ const Login = () => {
             not <em>harder</em>.
           </h2>
           <p>
-            Join thousands of students who use Ocasia to ace their exams
+            Join hundreds of students who use Ocasia to ace their exams
             with personalised quizzes, flashcards, and an always-on AI tutor.
           </p>
         </div>
@@ -108,7 +112,7 @@ const Login = () => {
         <div className="auth-features">
           {FEATURES.map(({ icon, label }) => (
             <div className="auth-feature-item" key={label}>
-              <div className="auth-feature-icon" aria-hidden="true">{icon}</div>
+              <div className="auth-feature-icon" aria-hidden="true"><FontAwesomeIcon icon={icon} /></div>
               <span className="auth-feature-text">{label}</span>
             </div>
           ))}
@@ -130,6 +134,22 @@ const Login = () => {
               <span>{error}</span>
             </div>
           )}
+
+          {/* Google */}
+          <div className="google-auth-wrapper">
+            <GoogleLogin
+              onSuccess={handleGoogleSuccess}
+              onError={handleGoogleError}
+              size="large"
+              width="100%"
+              theme="outline"
+              text="continue_with"
+            />
+          </div>
+
+          <div className="auth-divider">
+            <span>or continue with email</span>
+          </div>
 
           {/* Form */}
           <form onSubmit={handleSubmit} className="auth-form" noValidate>
@@ -204,23 +224,6 @@ const Login = () => {
               )}
             </button>
           </form>
-
-          {/* Divider */}
-          <div className="auth-divider">
-            <span>or</span>
-          </div>
-
-          {/* Google Sign-In */}
-          <div className="google-auth-wrapper">
-            <GoogleLogin
-              onSuccess={handleGoogleSuccess}
-              onError={handleGoogleError}
-              size="large"
-              width="100%"
-              theme="outline"
-              text="continue_with"
-            />
-          </div>
 
           {/* Footer */}
           <footer className="auth-form-footer">

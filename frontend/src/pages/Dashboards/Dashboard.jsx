@@ -49,8 +49,10 @@ const Dashboard = () => {
     }
     if (!isLoading && isAuthenticated && getUserRole() === 'admin') {
       navigate('/admin-dashboard');
+    } else if (!isLoading && isAuthenticated && user?.needs_onboarding) {
+      navigate('/onboarding', { replace: true });
     }
-  }, [isLoading, isAuthenticated, navigate, getUserRole]);
+  }, [isLoading, isAuthenticated, navigate, getUserRole, user]);
 
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -176,6 +178,17 @@ const Dashboard = () => {
               </div>
             )}
           </div>
+
+          {user?.study_level === '' && !user.needs_onboarding && (
+            <div className="db-card">
+              <div className="db-card-header">
+                <h2>Tell us where you study</h2>
+                <button className="db-btn db-btn-primary db-btn-sm" onClick={() => navigate('/onboarding')}>
+                  Add details
+                </button>
+              </div>
+            </div>
+          )}
 
           <div className="db-stats-grid">
             {statCards.map(({ icon, label, value, variant }) => (

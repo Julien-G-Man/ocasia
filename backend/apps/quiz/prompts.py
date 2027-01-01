@@ -11,6 +11,7 @@ _SOURCE_CONTEXT = {
     ),
     "text": "The study material was typed or pasted directly by the student.",
     "retrieval": "The study material is passages from files the student uploaded in this chat.",
+    "request": "There is no study material, only the student's level and programme and what they asked for.",
 }
 
 _FORMATTING = """Formatting:
@@ -32,6 +33,12 @@ def build_quiz_prompt(
         grounding = (
             "Write every question about the Subject. Use the study material where it covers the Subject; "
             "otherwise ignore it and rely on established knowledge. Explain each answer clearly and concisely."
+        )
+    elif source_type == "request":
+        grounding = (
+            "Choose one topic that suits the student's level and programme, or the topic they asked for, "
+            "and rely on established knowledge. Also return \"subject\": that topic in a few words. "
+            "Explain each answer clearly and concisely."
         )
     else:
         grounding = "Every answer must be supported by the study material and include a clear, concise explanation."

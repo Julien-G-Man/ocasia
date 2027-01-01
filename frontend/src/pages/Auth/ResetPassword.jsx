@@ -9,6 +9,9 @@ import {
   faTriangleExclamation,
   faCircleCheck,
   faArrowLeft,
+  faKey,
+  faRotate,
+  faRightFromBracket,
 } from '@fortawesome/free-solid-svg-icons';
 import '../Login/Login.css';
 
@@ -87,12 +90,12 @@ const ResetPassword = () => {
 
         <div className="auth-features">
           {[
-            { icon: '🔐', label: 'Minimum 8 characters required' },
-            { icon: '♻️', label: 'Old password immediately invalidated' },
-            { icon: '🚪', label: 'All other sessions will be signed out' },
+            { icon: faKey, label: 'Minimum 8 characters required' },
+            { icon: faRotate, label: 'Old password immediately invalidated' },
+            { icon: faRightFromBracket, label: 'All other sessions will be signed out' },
           ].map(({ icon, label }) => (
             <div className="auth-feature-item" key={label}>
-              <div className="auth-feature-icon" aria-hidden="true">{icon}</div>
+              <div className="auth-feature-icon" aria-hidden="true"><FontAwesomeIcon icon={icon} /></div>
               <span className="auth-feature-text">{label}</span>
             </div>
           ))}

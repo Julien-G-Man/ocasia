@@ -98,6 +98,61 @@ export const authService = {
     }
   },
 
+  // ── Study details ──────────────────────────────────────────────────────────
+  fetchMe: async () => {
+    const response = await authApi.get("/auth/me/");
+    localStorage.setItem("user", JSON.stringify(response.data.user));
+    return response.data.user;
+  },
+
+  saveStudyProfile: async (details) => {
+    try {
+      const response = await authApi.post("/profile/study/", details);
+      localStorage.setItem("user", JSON.stringify(response.data.user));
+      return response.data.user;
+    } catch (err) {
+      throw parseError(err);
+    }
+  },
+
+  // ── Email change ───────────────────────────────────────────────────────────────
+  requestEmailChange: async (email, password) => {
+    try {
+      const response = await authApi.post("/profile/email/", { email, password });
+      localStorage.setItem("user", JSON.stringify(response.data.user));
+      return response.data.user;
+    } catch (err) {
+      throw parseError(err);
+    }
+  },
+
+  cancelEmailChange: async () => {
+    try {
+      const response = await authApi.delete("/profile/email/");
+      localStorage.setItem("user", JSON.stringify(response.data.user));
+      return response.data.user;
+    } catch (err) {
+      throw parseError(err);
+    }
+  },
+
+  resendEmailChange: async () => {
+    try {
+      await authApi.post("/profile/email/resend/");
+    } catch (err) {
+      throw parseError(err);
+    }
+  },
+
+  confirmEmailChange: async (uid, token) => {
+    try {
+      const response = await authApi.post("/auth/confirm-email-change/", { uid, token });
+      return response.data;
+    } catch (err) {
+      throw parseError(err);
+    }
+  },
+
   // ── Email Verification ────────────────────────────────────────────────────
   verifyEmail: async (uid, token) => {
     try {
@@ -144,11 +199,10 @@ export const authService = {
   },
 
   // ── Profile / Password ───────────────────────────────────────────────────
-  updateProfile: async (username, email) => {
+  updateProfile: async (username) => {
     try {
       const response = await authApi.post("/profile/update-profile/", {
         username: username.trim(),
-        email: email.trim().toLowerCase(),
       });
       if (response.data.user)
         localStorage.setItem("user", JSON.stringify(response.data.user));

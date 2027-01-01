@@ -4,7 +4,7 @@ from django.core.cache import cache
 from django.test import override_settings
 from rest_framework.test import APITestCase
 
-from .models import User
+from apps.accounts.models import User
 
 LOGIN_URL = "/api/auth/login/"
 

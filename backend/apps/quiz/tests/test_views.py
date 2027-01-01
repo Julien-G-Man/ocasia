@@ -14,6 +14,7 @@ from apps.quiz.utils.download_helpers import HAS_REPORTLAB
 from apps.quiz.views import (
     DueTopicsView,
     GeneratedQuizView,
+    QuickQuizView,
     QuizDownloadView,
     QuizExtractTextView,
     QuizGenerateView,
@@ -25,6 +26,43 @@ from apps.quiz.views import (
 )
 
 STUDY_TEXT = "Photosynthesis converts light energy into chemical energy in plants."
+
+
+class QuickQuizViewTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="quick@example.com", username="quickname",
+            study_level="postgraduate", programme="Computer Science",
+        )
+
+    def _post(self, payload):
+        request = APIRequestFactory().post("/api/quiz/quick/", payload, format="json")
+        force_authenticate(request, user=self.user)
+        return QuickQuizView.as_view()(request)
+
+    @patch("apps.quiz.services.record_ai_latency", new_callable=AsyncMock)
+    @patch("apps.quiz.services.ai_client.generate_text", new_callable=AsyncMock)
+    def test_uses_study_details_and_the_topic_the_model_picked(self, generate_text, _latency):
+        generate_text.return_value = {
+            "subject": "Operating systems",
+            "mcq_questions": [{"question": "Q?", "options": ["a", "b", "c", "d"], "answer": "A"}],
+            "short_questions": [],
+        }
+
+        response = self._post({})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["subject"], "Operating systems")
+        self.assertEqual(response.data["time_limit"], 10)
+        self.assertTrue(GeneratedQuiz.objects.filter(id=response.data["id"], user=self.user).exists())
+        prompt = generate_text.call_args.args[0]
+        self.assertIn("exactly 7 multiple-choice questions and 3 short-answer", prompt)
+        self.assertIn("studying Computer Science", prompt)
+        self.assertNotIn("quickname", prompt)
+        self.assertNotIn("quick@example.com", prompt)
+
+    def test_rejects_an_unoffered_question_count(self):
+        self.assertEqual(self._post({"num_questions": 100}).status_code, 400)
 
 
 class QuizGenerateViewTests(TestCase):

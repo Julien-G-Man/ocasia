@@ -12,10 +12,11 @@ from rest_framework.views import APIView
 
 from apps.core.ai_engine import APIIntegrationError
 from apps.core.ai_limits import AIGenerateThrottle, QuizSubmitThrottle
-from apps.quiz.services import  (generate_quiz, submit_quiz, 
+from apps.quiz.services import  (describe_student, generate_quiz, submit_quiz, 
     list_history, get_replay, list_weak_areas, list_due_topics)
 from apps.quiz.models import GeneratedQuiz, QuizSession
 from apps.quiz.serializers import (
+    QuickQuizRequestSerializer,
     QuizGenerateRequestSerializer,
     QuizSubmitRequestSerializer,
     QuizYouTubeRequestSerializer,
@@ -66,16 +67,54 @@ class QuizGenerateView(APIView):
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
-        quiz_id = uuid.uuid4()
-        quiz["id"] = str(quiz_id)
-        quiz["time_limit"] = int(data.get("quiz_time", 10))
-        quiz["created_at"] = None
-        quiz["source_filename"] = (data.get("source_filename") or "").strip()
-        GeneratedQuiz.objects.create(
-            id=quiz_id, user=request.user, subject=subject[:200],
-            status=GeneratedQuiz.READY, quiz_data=quiz,
+        return _store_quiz(
+            request.user, quiz, subject, data.get("quiz_time", 10), data.get("source_filename"),
         )
-        return Response(quiz)
+
+
+def _store_quiz(user, quiz, subject, quiz_time, source_filename=""):
+    quiz_id = uuid.uuid4()
+    quiz["id"] = str(quiz_id)
+    quiz["time_limit"] = int(quiz_time)
+    quiz["created_at"] = None
+    quiz["source_filename"] = (source_filename or "").strip()
+    GeneratedQuiz.objects.create(
+        id=quiz_id, user=user, subject=subject[:200],
+        status=GeneratedQuiz.READY, quiz_data=quiz,
+    )
+    return Response(quiz)
+
+
+class QuickQuizView(APIView):
+    """A quiz from one line to Socrates, or from nothing but the student's programme and level."""
+
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [AIGenerateThrottle]
+
+    def post(self, request):
+        serializer = QuickQuizRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        asked = data["prompt"] or "Nothing specific; pick a core topic for me."
+        num_short = round(data["num_questions"] * 0.3)
+        try:
+            quiz = async_to_sync(generate_quiz)(
+                subject=request.user.programme or "General",
+                study_text=f"Student: {describe_student(request.user)}\nTheir request: {asked}",
+                num_mcq=data["num_questions"] - num_short,
+                num_short=num_short,
+                source_type="request",
+            )
+        except ValueError as exc:
+            return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        except APIIntegrationError as exc:
+            logger.warning("Quiz generation failed: %s", exc)
+            return Response(
+                {"error": "Quiz service temporarily unavailable"},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        return _store_quiz(request.user, quiz, quiz["subject"], data["quiz_time"])
 
 
 class GeneratedQuizView(APIView):
