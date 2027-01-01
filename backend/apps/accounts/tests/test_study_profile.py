@@ -39,10 +39,41 @@ class StudyProfileTests(APITestCase):
         self.assertEqual(response.data["user"]["study_level"], "")
 
     def test_high_school_keeps_no_school_details(self):
-        self.client.post(STUDY_URL, {**self.details, "study_level": "high_school"}, format="json")
+        self.client.post(STUDY_URL, self.details, format="json")
+
+        response = self.client.post(STUDY_URL, {**self.details, "study_level": "high_school"}, format="json")
+
+        self.assertEqual(response.status_code, 200)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.study_level, "high_school")
+        self.assertEqual((self.user.graduation_year, self.user.programme_years), (None, None))
+        self.assertEqual((self.user.university, self.user.programme, self.user.year_level), ("", "", None))
+
+    def test_a_late_skip_does_not_undo_saved_details(self):
+        stale = User.objects.get(pk=self.user.pk)
+        self.client.post(STUDY_URL, self.details, format="json")
+        self.client.force_authenticate(stale)
+
+        self.client.post(STUDY_URL, {"skip": True}, format="json")
 
         self.user.refresh_from_db()
-        self.assertEqual((self.user.university, self.user.programme, self.user.year_level), ("", "", None))
+        self.assertEqual(self.user.programme, "Computer Science")
+
+    def test_saved_graduation_details_stay_valid_after_the_year_passes(self):
+        start = User.academic_year()
+        details = {**self.details, "year_level": 400, "graduation_year": start + 1}
+        self.client.post(STUDY_URL, details, format="json")
+
+        with mock.patch.object(User, "academic_year", return_value=start + 1):
+            response = self.client.post(STUDY_URL, {**details, "programme": "Statistics"}, format="json")
+
+        self.assertEqual(response.status_code, 200, response.data)
+
+    def test_rejects_a_programme_longer_than_six_years(self):
+        response = self.client.post(
+            STUDY_URL, {**self.details, "graduation_year": User.academic_year() + 6}, format="json")
+
+        self.assertEqual(response.status_code, 400)
 
     def test_university_student_must_name_university_and_programme(self):
         response = self.client.post(STUDY_URL, {"study_level": "undergraduate"}, format="json")
