@@ -412,6 +412,21 @@ class SubmitQuizTests(TestCase):
 
     @patch("apps.quiz.services.update_quiz_schedule", new_callable=AsyncMock)
     @patch("apps.quiz.services.update_topic_performance", new_callable=AsyncMock)
+    def test_each_topic_is_tracked_separately(self, update_performance, update_schedule):
+        question = {"question": "Q", "options": ["a", "b"], "answer": "A"}
+        quiz_data = {"subject": "Biology", "mcq_questions": [
+            {**question, "topic": "Enzymes"}, {**question, "topic": "Enzymes"}, question,
+        ]}
+
+        self._submit(quiz_data, {"0": "A", "1": "B", "2": "A"})
+
+        self.assertEqual(
+            [call.args[1:] for call in update_performance.await_args_list],
+            [("Enzymes", 1, 2), ("Biology", 1, 1)],
+        )
+
+    @patch("apps.quiz.services.update_quiz_schedule", new_callable=AsyncMock)
+    @patch("apps.quiz.services.update_topic_performance", new_callable=AsyncMock)
     def test_ungraded_answers_do_not_count(self, update_performance, update_schedule):
         quiz_data = {
             "mcq_questions": [{"question": "Q", "options": ["a", "b"], "answer": "A"}],
@@ -687,9 +702,17 @@ class QuizWeakAreasServiceTests(TestCase):
         result = list_weak_areas(self.user)
 
         self.assertEqual(
-            [item["topic"] for item in result["weak_areas"]], ["Weak", "Strong"]
+            [item["topic"] for item in result["weak_areas"]], ["Weak"]
         )
         self.assertEqual(result["weak_areas"][0]["accuracy"], 20.0)
+
+    def test_drops_topics_not_practised_lately(self):
+        TopicPerformance.objects.create(
+            user=self.user, topic="Old", subject="Old", total_questions=5, accuracy=20
+        )
+        TopicPerformance.objects.update(last_attempted=timezone.now() - timedelta(days=61))
+
+        self.assertEqual(list_weak_areas(self.user)["weak_areas"], [])
 
     def test_caps_at_five(self):
         for index in range(6):

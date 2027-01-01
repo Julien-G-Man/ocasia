@@ -69,10 +69,8 @@ class DashboardStatsView(APIView):
             average=dm.Avg('rating'),
         )
 
-        from apps.quiz.models import TopicPerformance
-        weak_qs = TopicPerformance.objects.filter(
-            user=user, total_questions__gte=3
-        ).order_by('accuracy')[:3]
+        from apps.quiz.utils.scheduling import weak_topics
+        weak_qs = weak_topics(user)[:3]
         weak_areas = [{
             'topic':           tp.topic,
             'accuracy':        round(tp.accuracy, 1),

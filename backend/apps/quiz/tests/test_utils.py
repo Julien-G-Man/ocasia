@@ -256,6 +256,20 @@ class UpdateTopicPerformanceTests(TestCase):
             email="stats@example.com", username="stats"
         )
 
+    def test_recent_answers_count_for_more(self):
+        from asgiref.sync import async_to_sync
+        from apps.quiz.models import TopicPerformance
+        from apps.quiz.utils.scheduling import update_topic_performance
+
+        TopicPerformance.objects.create(
+            user=self.user, topic="Enzymes", subject="Biology",
+            total_questions=100, correct_answers=20, accuracy=20,
+        )
+
+        async_to_sync(update_topic_performance)(self.user, "enzymes", 10, 10)
+
+        self.assertEqual(TopicPerformance.objects.get(user=self.user).accuracy, 60.0)
+
     def test_creates_then_accumulates(self):
         from asgiref.sync import async_to_sync
 

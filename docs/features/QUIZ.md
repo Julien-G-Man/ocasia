@@ -31,7 +31,7 @@ From `backend/apps/quiz/urls.py`:
 - `POST /api/quiz/download/` — download quiz as PDF/DOCX
 - `GET /api/quiz/history/` — authenticated user's past sessions
 - `GET /api/quiz/sessions/<id>/` — fetch stored questions for a past session (used by Try Again)
-- `GET /api/quiz/weak-areas/` — bottom 5 topics by accuracy (min 3 questions attempted)
+- `GET /api/quiz/weak-areas/` — up to 5 topics the student is currently weak in (see Weak Area Detection)
 - `GET /api/quiz/due-topics/` — topics where `next_review <= now`, ordered most overdue first
 
 From `backend/apps/tutor/urls.py`:
@@ -132,7 +132,9 @@ See [AGENT_IMPLEMENTATION.md § 17](../architecture-design/AGENT_IMPLEMENTATION.
 
 After every quiz submission, `services.submit_quiz()` updates `TopicPerformance` for the quiz subject using atomic `F()` expressions (race-condition safe). Accuracy is recomputed after each update.
 
-`GET /api/quiz/weak-areas/` returns the 5 lowest-accuracy topics for the user, filtered to topics with at least 3 questions attempted (noise filter). Used by the dashboard weak areas card.
+Each generated question is tagged with a short topic (such as "Enzymes"), and results are tracked per topic; untagged questions count towards the quiz subject. Accuracy favours recent answers: earlier ones weigh as at most 10 questions.
+
+`GET /api/quiz/weak-areas/` and the dashboard list a topic as weak when it has at least 3 graded questions, accuracy below 70% and practice within the last 60 days.
 
 The tutor receives **all** `TopicPerformance` rows (no minimum threshold) plus the last 5 `QuizSession` records so the AI can discuss results the user just took.
 

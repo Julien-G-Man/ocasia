@@ -14,14 +14,14 @@ from django.utils import timezone
 
 from apps.core.ai_engine import ai_client
 from apps.core.ai_engine.utils import _coerce_text, _extract_json_substring
-from apps.quiz.models import QuizSession, QuizTopicSchedule, TopicPerformance
+from apps.quiz.models import QuizSession, QuizTopicSchedule
 from apps.quiz.prompts import (
     build_quiz_prompt,
     build_repair_prompt,
     build_short_answer_prompt,
 )
 from apps.quiz.utils.latency import record_ai_latency
-from apps.quiz.utils.scheduling import update_quiz_schedule, update_topic_performance
+from apps.quiz.utils.scheduling import update_quiz_schedule, update_topic_performance, weak_topics
 from apps.quiz.utils.scoring import format_mcq_answer
 
 logger = logging.getLogger(__name__)
@@ -62,6 +62,22 @@ def _parse_response(raw):
     return None
 
 
+def _topic(question: dict) -> str:
+    return " ".join(str(question.get("topic") or "").split())[:100]
+
+
+def _topic_scores(questions: list, details: list, subject: str) -> dict:
+    """{topic: [correct, graded]}; questions without a topic count towards the subject."""
+    scores = {}
+    for question, detail in zip(questions, details):
+        if detail["is_correct"] is None:
+            continue
+        score = scores.setdefault(_topic(question) or subject, [0, 0])
+        score[0] += bool(detail["is_correct"])
+        score[1] += 1
+    return scores
+
+
 def _normalize_questions(data: dict, *, subject: str, difficulty: str, study_text: str,
                          num_mcq: int, num_short: int) -> dict:
     mcq_source = data.get("mcq_questions", [])
@@ -87,6 +103,7 @@ def _normalize_questions(data: dict, *, subject: str, difficulty: str, study_tex
                 "options": [str(option).strip() for option in options],
                 "answer": answer,
                 "explanation": str(item.get("explanation") or "").strip(),
+                "topic": _topic(item),
             })
 
     short = []
@@ -102,6 +119,7 @@ def _normalize_questions(data: dict, *, subject: str, difficulty: str, study_tex
                 "options": [],
                 "answer": answer,
                 "explanation": str(item.get("explanation") or "").strip(),
+                "topic": _topic(item),
             })
 
     mcq, short = mcq[:num_mcq], short[:num_short]
@@ -320,7 +338,8 @@ async def submit_quiz(
     )
 
     try:
-        await update_topic_performance(user, subject_clean, correct_count, total_questions)
+        for topic, (correct, graded) in _topic_scores(all_questions, details, subject_clean).items():
+            await update_topic_performance(user, topic, correct, graded, subject=subject_clean)
     except Exception as exc:
         logger.warning("TopicPerformance update failed: %s", exc)
 
@@ -371,10 +390,7 @@ def list_weak_areas(user) -> dict:
     if cached is not None:
         return cached
 
-    weak = TopicPerformance.objects.filter(
-        user=user,
-        total_questions__gte=3,
-    ).order_by("accuracy")[:5]
+    weak = weak_topics(user)[:5]
     result = {
         "weak_areas": [
             {
