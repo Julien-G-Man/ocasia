@@ -131,6 +131,22 @@ const Login = () => {
             </div>
           )}
 
+          {/* Google */}
+          <div className="google-auth-wrapper">
+            <GoogleLogin
+              onSuccess={handleGoogleSuccess}
+              onError={handleGoogleError}
+              size="large"
+              width="100%"
+              theme="outline"
+              text="continue_with"
+            />
+          </div>
+
+          <div className="auth-divider">
+            <span>or continue with email</span>
+          </div>
+
           {/* Form */}
           <form onSubmit={handleSubmit} className="auth-form" noValidate>
             {/* Email */}
@@ -204,23 +220,6 @@ const Login = () => {
               )}
             </button>
           </form>
-
-          {/* Divider */}
-          <div className="auth-divider">
-            <span>or</span>
-          </div>
-
-          {/* Google Sign-In */}
-          <div className="google-auth-wrapper">
-            <GoogleLogin
-              onSuccess={handleGoogleSuccess}
-              onError={handleGoogleError}
-              size="large"
-              width="100%"
-              theme="outline"
-              text="continue_with"
-            />
-          </div>
 
           {/* Footer */}
           <footer className="auth-form-footer">
