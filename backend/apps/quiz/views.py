@@ -115,6 +115,7 @@ class QuizSubmitView(APIView):
                 duration_minutes=data.get("duration_minutes", 0),
                 time_limit=data.get("time_limit", 0),
                 exam_mode=data.get("exam_mode", False),
+                practice=data.get("practice", False),
             )
         except ValueError as exc:
             return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)

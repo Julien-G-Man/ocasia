@@ -412,6 +412,18 @@ class SubmitQuizTests(TestCase):
 
     @patch("apps.quiz.services.update_quiz_schedule", new_callable=AsyncMock)
     @patch("apps.quiz.services.update_topic_performance", new_callable=AsyncMock)
+    def test_practice_is_graded_but_not_recorded(self, update_performance, update_schedule):
+        quiz_data = {"mcq_questions": [{"question": "Q", "options": ["a", "b"], "answer": "A"}]}
+
+        results = self._submit(quiz_data, {"0": "A"}, practice=True)
+
+        self.assertEqual((results["score"], results["practice"]), (1, True))
+        self.assertFalse(QuizSession.objects.exists())
+        update_performance.assert_not_awaited()
+        update_schedule.assert_not_awaited()
+
+    @patch("apps.quiz.services.update_quiz_schedule", new_callable=AsyncMock)
+    @patch("apps.quiz.services.update_topic_performance", new_callable=AsyncMock)
     def test_scores_mcq_and_persists_session(self, update_performance, update_schedule):
         quiz_data = {
             "subject": "Biology",

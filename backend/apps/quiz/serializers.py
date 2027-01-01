@@ -24,6 +24,7 @@ class QuizSubmitRequestSerializer(serializers.Serializer):
     duration_minutes = serializers.IntegerField(required=False, default=0, min_value=0)
     time_limit = serializers.IntegerField(required=False, default=0, min_value=0)
     exam_mode = serializers.BooleanField(required=False, default=False)
+    practice = serializers.BooleanField(required=False, default=False)  # a retry: graded, not recorded
 
     def validate_quiz_data(self, value):
         """The client sends the questions back, and each written one costs a model call."""
