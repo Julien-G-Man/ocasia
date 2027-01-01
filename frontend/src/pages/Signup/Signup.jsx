@@ -11,16 +11,20 @@ import {
   faEyeSlash,
   faCheckCircle,
   faTriangleExclamation,
+  faBolt,
+  faLayerGroup,
+  faChartColumn,
+  faComments,
 } from '@fortawesome/free-solid-svg-icons';
 import '../Login/Login.css';
 import '../Login/GoogleAuth.css';
 
 // ── Brand-panel feature list ──────────────────────────────────────────────────
 const FEATURES = [
-  { icon: '⚡', label: 'AI-powered quiz generation from any document' },
-  { icon: '🃏', label: 'Smart flashcards with spaced repetition' },
-  { icon: '📊', label: 'Progress analytics & performance insights' },
-  { icon: '🤖', label: 'Personal AI tutor, available 24/7' },
+  { icon: faBolt, label: 'AI-powered quiz generation from any document' },
+  { icon: faLayerGroup, label: 'Smart flashcards with spaced repetition' },
+  { icon: faChartColumn, label: 'Progress analytics & performance insights' },
+  { icon: faComments, label: 'Personal AI tutor, available 24/7' },
 ];
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -116,7 +120,7 @@ const Signup = () => {
     setIsLoading(true);
     try {
       await signup(formData.email, formData.password, formData.username);
-      _redirectAfterAuth(false);
+      navigate('/auth/check-inbox', { replace: true, state: { from: location.state?.from?.pathname } });
     } catch (err) {
       setError(typeof err === 'string' ? err : err?.message || 'Signup failed. Please try again.');
     } finally {
@@ -149,7 +153,7 @@ const Signup = () => {
         <div className="auth-features">
           {FEATURES.map(({ icon, label }) => (
             <div className="auth-feature-item" key={label}>
-              <div className="auth-feature-icon" aria-hidden="true">{icon}</div>
+              <div className="auth-feature-icon" aria-hidden="true"><FontAwesomeIcon icon={icon} /></div>
               <span className="auth-feature-text">{label}</span>
             </div>
           ))}

@@ -7,6 +7,9 @@ import {
   faTriangleExclamation,
   faCircleCheck,
   faArrowLeft,
+  faShieldHalved,
+  faPaperPlane,
+  faHourglassHalf,
 } from '@fortawesome/free-solid-svg-icons';
 import '../Login/Login.css';
 
@@ -62,12 +65,12 @@ const ForgotPassword = () => {
 
         <div className="auth-features">
           {[
-            { icon: '🔒', label: 'Secure, time-limited reset link' },
-            { icon: '⚡', label: 'Delivered instantly to your inbox' },
-            { icon: '🔁', label: 'Link expires after use automatically' },
+            { icon: faShieldHalved, label: 'Secure, time-limited reset link' },
+            { icon: faPaperPlane, label: 'Delivered instantly to your inbox' },
+            { icon: faHourglassHalf, label: 'Link expires after use automatically' },
           ].map(({ icon, label }) => (
             <div className="auth-feature-item" key={label}>
-              <div className="auth-feature-icon" aria-hidden="true">{icon}</div>
+              <div className="auth-feature-icon" aria-hidden="true"><FontAwesomeIcon icon={icon} /></div>
               <span className="auth-feature-text">{label}</span>
             </div>
           ))}

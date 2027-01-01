@@ -23,21 +23,27 @@
   margin: 12px;
   padding: 40px;
   border-radius: 24px;
-  background-image: url('/assets/discussion.jpg');
-  background-size: cover;
-  background-position: center;
+  background: #08090c;
   overflow: hidden;
   isolation: isolate;
 }
 
-/* Brand-blue grade over the photo */
-.auth-brand-panel::before {
+/* The photo keeps to the top, near its real size, so it stays sharp. */
+.auth-brand-panel::before,
+.auth-brand-panel::after {
   content: '';
   position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(180deg, rgba(8, 20, 51, 0.72) 0%, rgba(29, 78, 216, 0.38) 38%, rgba(8, 20, 51, 0.94) 100%);
+  inset: 0 0 40%;
   z-index: -1;
+}
+
+.auth-brand-panel::before {
+  background: url('/assets/discussion.jpg') center / cover;
+}
+
+/* Darkens behind the logo and fades the photo into the panel */
+.auth-brand-panel::after {
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.55) 0%, transparent 26%, transparent 62%, #08090c 100%), rgba(0, 0, 0, 0.35);
 }
 
 .brand-glow { display: none; }
@@ -89,7 +95,7 @@
   color: rgba(255, 255, 255, 0.82);
 }
 
-/* Frosted feature card */
+/* Feature card */
 .auth-features {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -97,9 +103,7 @@
   padding: 20px;
   border-radius: 18px;
   border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: rgba(255, 255, 255, 0.06);
 }
 
 .auth-feature-item {
@@ -108,7 +112,17 @@
   gap: 10px;
 }
 
-.auth-feature-icon { font-size: 1.05rem; flex-shrink: 0; }
+.auth-feature-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: rgba(147, 197, 253, 0.16);
+  color: #93c5fd;
+  font-size: 0.9rem;
+}
 
 .auth-feature-text {
   font-size: 0.86rem;
@@ -371,6 +385,10 @@
     border-radius: 18px;
   }
 
+  /* The panel is short here, so the photo fills it. */
+  .auth-brand-panel::before,
+  .auth-brand-panel::after { inset: 0; }
+
   .auth-brand-logo { top: 16px; left: 20px; }
   .auth-brand-logo img { width: 32px; height: 32px; }
   .auth-brand-logo span { font-size: 1.2rem; }
@@ -387,4 +405,9 @@
   }
 
   .auth-form-header h1 { font-size: 1.7rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-form-inner { animation: none; }
+  .auth-submit-btn { transition: none; }
 }
