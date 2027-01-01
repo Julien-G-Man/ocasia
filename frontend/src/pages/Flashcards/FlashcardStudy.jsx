@@ -4,7 +4,7 @@ import Navbar from "../../components/Navbar";
 import { useAuth } from "../../context/AuthContext";
 import djangoApi, { getApiErrorMessage } from "../../services/api";
 import RichTextRenderer from "../../utils/richTextRenderer";
-import "./Flashcards.css";
+import "../../components/StudyUI.css";
 
 const qualityMap = {
   again: 0,
@@ -112,84 +112,60 @@ export default function FlashcardStudy() {
   return (
     <>
       <Navbar />
-      <main className="fc-page">
-        <section className="fc-study-layout">
-          <div className="fc-panel fc-study-main">
-            <div className="fc-header-row">
-              <h1>Study Mode</h1>
-              <button className="fc-secondary" onClick={() => navigate(`/flashcards/deck/${id}`)}>Back to Deck</button>
-            </div>
-
-            {!isLoading && !cards.length && <p className="fc-empty">No cards to study.</p>}
-            {!!error && <p className="fc-error">{error}</p>}
-
-            {isFinished && (
-              <>
-                <p className="fc-info">Session complete. You went through every card.</p>
-                <div className="fc-actions">
-                  <button className="fc-primary" onClick={practiseAll}>Practise all cards</button>
-                </div>
-              </>
-            )}
-
-            {current && (
-              <>
-                <p className="fc-progress">Card {idx + 1} / {queue.length}</p>
-                {isPractice && (
-                  <p className="fc-info">Practice: remembering a card early does not move its next review.</p>
-                )}
-                <article className="fc-study-card">
-                  <div className="fc-rich-card-block">
-                    <div className="fc-rich-card-label">Question</div>
-                    <RichTextRenderer text={current.question} className="fc-rich-text" />
-                  </div>
-                  {showAnswer && (
-                    <div className="fc-rich-card-block">
-                      <div className="fc-rich-card-label">Answer</div>
-                      <RichTextRenderer text={current.answer} className="fc-rich-text" />
-                    </div>
-                  )}
-                </article>
-
-                {!showAnswer ? (
-                  <button className="fc-primary" onClick={() => setShowAnswer(true)}>Show Answer</button>
-                ) : (
-                  <>
-                    <div className="fc-actions" style={{ marginBottom: 10 }}>
-                      <button className="fc-secondary" onClick={explainCurrent} disabled={isExplaining}>
-                        {isExplaining ? "Explaining..." : "Explain This Card"}
-                      </button>
-                    </div>
-                    {explanation && (
-                      <div className="fc-explain-box">
-                        <strong>Explanation</strong>
-                        <div className="fc-rich-card-block">
-                          <RichTextRenderer text={explanation} className="fc-rich-text" />
-                        </div>
-                      </div>
-                    )}
-                    <p className="fc-info">How well did you remember?</p>
-                    <div className="fc-actions stretch">
-                      <button className="fc-danger" onClick={() => submitReview("again")} disabled={isReviewing}>Again</button>
-                      <button className="fc-secondary" onClick={() => submitReview("hard")} disabled={isReviewing}>Hard</button>
-                      <button className="fc-secondary" onClick={() => submitReview("good")} disabled={isReviewing}>Good</button>
-                      <button className="fc-primary" onClick={() => submitReview("easy")} disabled={isReviewing}>Easy</button>
-                    </div>
-                  </>
-                )}
-              </>
-            )}
+      <main className="st-col" style={{ padding: "100px 16px 48px" }}>
+        <header className="st-head">
+          <div>
+            <h1>Study</h1>
+            {current && <p>Card {idx + 1} of {queue.length}</p>}
           </div>
+          <button type="button" className="st-btn" onClick={() => navigate(`/flashcards/deck/${id}`)}>Back to deck</button>
+        </header>
 
-          <aside className="fc-panel fc-study-side">
-            <h3>Study Tips</h3>
-            <ul>
-              <li>Try recalling before revealing the answer.</li>
-              <li>Use Again/Hard honestly for stronger retention.</li>
-              <li>You can practise any time. Due cards come first.</li>
-            </ul>
-          </aside>
-        </section>
+        {!isLoading && !cards.length && !error && <p className="st-muted">No cards to study.</p>}
+        {!!error && <div className="st-alert" role="alert">{error}</div>}
+
+        {isFinished && (
+          <div className="st-card" style={{ textAlign: "center" }}>
+            <h2>Session complete</h2>
+            <p className="st-muted">You went through every card.</p>
+            <button type="button" className="st-btn is-primary" onClick={practiseAll}>Practise all cards</button>
+          </div>
+        )}
+
+        {current && (
+          <>
+            <div className="st-progress"><div style={{ width: `${(idx / queue.length) * 100}%` }} /></div>
+            {isPractice && <p className="st-muted">Practice: remembering a card early does not move its next review.</p>}
+
+            <article className="st-card st-study">
+              <div className="st-side st-question"><h3>Question</h3><RichTextRenderer text={current.question} /></div>
+              {showAnswer && <div className="st-side"><h3>Answer</h3><RichTextRenderer text={current.answer} /></div>}
+            </article>
+
+            {!showAnswer ? (
+              <button type="button" className="st-btn is-primary is-big" onClick={() => setShowAnswer(true)}>Show answer</button>
+            ) : (
+              <>
+                <p className="st-muted" style={{ textAlign: "center" }}>How well did you remember?</p>
+                <div className="st-ratings">
+                  <button type="button" className="st-btn is-danger" onClick={() => submitReview("again")} disabled={isReviewing}>Again</button>
+                  <button type="button" className="st-btn" onClick={() => submitReview("hard")} disabled={isReviewing}>Hard</button>
+                  <button type="button" className="st-btn" onClick={() => submitReview("good")} disabled={isReviewing}>Good</button>
+                  <button type="button" className="st-btn is-primary" onClick={() => submitReview("easy")} disabled={isReviewing}>Easy</button>
+                </div>
+                <button type="button" className="st-link" onClick={explainCurrent} disabled={isExplaining}>
+                  {isExplaining ? "Explaining…" : "Explain this card"}
+                </button>
+                {explanation && (
+                  <div className="st-card st-side" style={{ marginTop: 14 }}>
+                    <h3>Explanation</h3>
+                    <RichTextRenderer text={explanation} />
+                  </div>
+                )}
+              </>
+            )}
+          </>
+        )}
       </main>
     </>
   );
