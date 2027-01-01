@@ -42,7 +42,6 @@ class TutorAgent:
         message: str,
         history=(),
         *,
-        tutor_mode: str = "direct",
         user_stats: dict | None = None,
         file_text: str | None = None,
         session_id: str | None = None,
@@ -52,7 +51,6 @@ class TutorAgent:
     ) -> None:
         self.message = message
         self.history = history
-        self.tutor_mode = tutor_mode
         self.user_stats = user_stats
         self.file_text = file_text
         self.session_id = session_id
@@ -74,7 +72,7 @@ class TutorAgent:
         messages = [
             SystemMessage(
                 content=build_tutor_system_prompt(
-                    tutor_mode=self.tutor_mode, user_stats=self.user_stats
+                    user_stats=self.user_stats
                 )
             )
         ]

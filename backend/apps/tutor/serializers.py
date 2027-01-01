@@ -16,7 +16,6 @@ class TutorHistoryItemSerializer(serializers.Serializer):
 class TutorChatRequestSerializer(serializers.Serializer):
     message = serializers.CharField(max_length=20_000, allow_blank=False, trim_whitespace=True)
     history = TutorHistoryItemSerializer(many=True, required=False, default=list, max_length=100)
-    tutor_mode = serializers.ChoiceField(choices=("direct", "socratic"), default="direct")
     user_stats = serializers.DictField(required=False, allow_null=True)
     file_text = serializers.CharField(required=False, allow_null=True, allow_blank=True, max_length=50_000)
     session_id = serializers.CharField(required=False, allow_null=True, allow_blank=True, max_length=100)
@@ -35,7 +34,6 @@ class TutorDocumentUploadSerializer(serializers.Serializer):
     file_upload = serializers.FileField()
     message = serializers.CharField(required=False, allow_blank=True, max_length=20_000)
     session_id = serializers.CharField(required=False, allow_blank=True, max_length=100)
-    tutor_mode = serializers.ChoiceField(choices=("direct", "socratic"), default="direct")
 
     def validate_file_upload(self, uploaded_file):
         from pathlib import Path

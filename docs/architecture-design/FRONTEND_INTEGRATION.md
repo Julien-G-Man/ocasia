@@ -47,10 +47,10 @@ Derived in `services/api.js`:
 
 ## Contract: AI Tutor
 
-- Chat: `POST /tutor/chat/` — body: `{message, session_id, tutor_mode: "direct"|"socratic"}`
+- Chat: `POST /tutor/chat/` — body: `{message, session_id}`
 - Stream: `POST /tutor/chat/stream/` — same body; SSE events `session`, `tool_start`,
   `tool_done`, `token`, `done`, `error`
-- File message: `POST /tutor/upload/` — multipart: `file` + `message`, `session_id`, `tutor_mode`
+- File message: `POST /tutor/upload/` — multipart: `file` + `message`, `session_id`
 - Quiz from agent: `POST /tutor/quiz/from-agent/` — body: `{topic, num_questions, time_limit, session_id}`
 - Session list: `GET /tutor/sessions/`
 - Session detail: `GET /tutor/sessions/:id/` — full message history
