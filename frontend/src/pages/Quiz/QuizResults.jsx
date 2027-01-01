@@ -90,6 +90,7 @@ const QuizResults = ({ user }) => {
     const [hoverRating, setHoverRating] = useState(0);
     const [feedbackSent, setFeedbackSent] = useState(false);
     const [feedbackMessage, setFeedbackMessage] = useState('');
+    const [onlyMissed, setOnlyMissed] = useState(false);
 
     useEffect(() => {
         if (!isLoading && !isAuthenticated) navigate('/auth/login');
@@ -153,16 +154,6 @@ const QuizResults = ({ user }) => {
         });
     };
 
-    const handleCopy = (text, e) => {
-        navigator.clipboard.writeText(text);
-        const btn = e.currentTarget;
-        const originalText = btn.innerText;
-        btn.innerText = 'Copied';
-        setTimeout(() => {
-            btn.innerText = originalText;
-        }, 1500);
-    };
-
     const APP_URL = (import.meta.env.VITE_APP_URL || window.location.origin).replace(/\/$/, "");
     const handleShare = () => {
         const shareData = {
@@ -196,150 +187,146 @@ const QuizResults = ({ user }) => {
         }
     };
 
+    const ungraded = details.filter((detail) => detail.is_correct === null).length;
+    const wrong = missed.length - ungraded;
+    const headline = score_percent >= 80 ? 'Excellent work' : score_percent >= 50 ? 'Good effort' : 'Time to review';
+    const tone = score_percent >= 80 ? 'good' : score_percent >= 50 ? 'fair' : 'low';
+
     return (
         <>
             <Navbar user={user} />
-            <div className="results-page">
-                <header className="results-page-header">
-                    <div>
-                        <h1>{subject} Quiz Results</h1>
+            <main className="results-page">
+                <section className="results-card results-summary">
+                    <div className={`results-ring is-${tone}`} style={{ '--score': score_percent }}>
+                        <div>
+                            <strong>{Math.round(score_percent)}%</strong>
+                            <span>{score} of {total}</span>
+                        </div>
                     </div>
-                    <p className="results-score-pill">{score_percent.toFixed(1)}%</p>
-                </header>
-
-                <section className="results-summary-card">
-                    <h2>
-                        {score_percent >= 80 ? 'Excellent Work' : score_percent >= 50 ? 'Good Effort' : 'Time to Review'}
-                    </h2>
-                    <p>You completed <strong>{subject}</strong>. Here is your breakdown.</p>
-                    {results.practice && <p>Practice run: this score is not added to your progress.</p>}
-
-                    <div className="results-metrics-grid">
-                        <article className="results-metric">
-                            <span>Correct Answers</span>
-                            <strong>{score}/{total}</strong>
-                        </article>
-                        <article className="results-metric">
-                            <span>Overall Score</span>
-                            <strong>{score_percent.toFixed(1)}%</strong>
-                        </article>
+                    <div className="results-summary-text">
+                        <h1>{headline}</h1>
+                        <p>{subject}</p>
+                        <ul className="results-counts">
+                            <li className="is-correct">{score} correct</li>
+                            {wrong > 0 && <li className="is-incorrect">{wrong} to review</li>}
+                            {ungraded > 0 && <li>{ungraded} not graded</li>}
+                        </ul>
+                        {results.practice && <p className="results-muted">Practice run: not added to your progress.</p>}
+                        <div className="results-buttons">
+                            {missed.length > 0 && (
+                                <button className="results-btn is-primary" onClick={retryMissed}>
+                                    Retry {missed.length} missed
+                                </button>
+                            )}
+                            <Link to="/quiz/create" className={`results-btn ${missed.length ? '' : 'is-primary'}`}>New quiz</Link>
+                            <button className="results-btn" onClick={handleShare}>Share</button>
+                        </div>
                     </div>
+                </section>
 
-                    <div className="results-progress-track">
-                        <div className="results-progress-fill" style={{ width: `${score_percent}%` }} />
-                    </div>
-
-                    {missed.length > 0 && (
-                        <button className="results-action-btn secondary-btn results-retry-btn" onClick={retryMissed}>
-                            Retry {missed.length} missed {missed.length === 1 ? 'question' : 'questions'}
-                        </button>
+                <div className="results-review-head">
+                    <h2>Your answers</h2>
+                    {missed.length > 0 && missed.length < details.length && (
+                        <div className="results-filter">
+                            <button aria-pressed={!onlyMissed} onClick={() => setOnlyMissed(false)}>All {details.length}</button>
+                            <button aria-pressed={onlyMissed} onClick={() => setOnlyMissed(true)}>To review {missed.length}</button>
+                        </div>
                     )}
-                </section>
+                </div>
 
-                <section className="results-review-section">
-                    <h3>Detailed Answer Review</h3>
-                    <div className="results-review-list">
-                        {details.map((detail, idx) => (
-                            <article
-                                key={idx}
-                                className={[
-                                    'results-review-item',
-                                    detail.is_correct ? 'is-correct' : detail.is_correct === null || !detail.user_answer ? 'is-unanswered' : 'is-incorrect',
-                                ].join(' ')}
-                            >
-                                <div className="results-question-head">
-                                    <span className="results-question-label">Q{idx + 1}</span>
-                                    <RichTextRenderer text={detail.question} className="results-rich-text results-question-text" />
-                                </div>
+                {details.map((detail, idx) => {
+                    if (onlyMissed && detail.is_correct) return null;
+                    const picked = (detail.user_answer || '').toUpperCase()[0];
+                    const right = (detail.correct_answer || '').toUpperCase()[0];
+                    const [state, label] = detail.is_correct ? ['correct', 'Correct']
+                        : !detail.user_answer ? ['skipped', 'Skipped']
+                        : detail.is_correct === null ? ['skipped', 'Not graded']
+                        : ['incorrect', 'Incorrect'];
+                    const isMcq = detail.options?.length > 0;
 
-                                <div className="results-answer-rows">
-                                    <div className="results-answer-row">
-                                        <span className="label">Your answer</span>
-                                        <div className="value">
-                                            <RichTextRenderer text={detail.user_answer_display || detail.user_answer || '(Unanswered)'} className="results-rich-text" />
-                                        </div>
+                    return (
+                        <article key={idx} className={`results-card results-question is-${state}`}>
+                            <header>
+                                <span>Question {idx + 1}</span>
+                                <b>{label}</b>
+                            </header>
+                            <RichTextRenderer text={detail.question} className="results-question-text" />
+
+                            {isMcq ? (
+                                <ul className="results-options">
+                                    {detail.options.map((option, i) => {
+                                        const letter = String.fromCharCode(65 + i);
+                                        const mark = letter === right ? 'is-right' : letter === picked ? 'is-wrong' : '';
+                                        return (
+                                            <li key={letter} className={mark}>
+                                                <i>{letter}</i>
+                                                <RichTextRenderer text={option} />
+                                                {mark && (
+                                                    <em>{letter !== picked ? 'Correct answer' : 'Your answer'}</em>
+                                                )}
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            ) : (
+                                <div className="results-written">
+                                    <div className={detail.is_correct ? 'is-right' : detail.is_correct === false && detail.user_answer ? 'is-wrong' : ''}>
+                                        <h3>Your answer</h3>
+                                        <RichTextRenderer text={detail.user_answer || 'No answer'} />
                                     </div>
-                                    <div className="results-answer-row">
-                                        <span className="label">Correct answer</span>
-                                        <div className="value with-action">
-                                            <RichTextRenderer text={detail.correct_answer_display || detail.correct_answer} className="results-rich-text" />
-                                            <button
-                                                className="results-inline-btn"
-                                                onClick={(e) => handleCopy(detail.correct_answer_display || detail.correct_answer, e)}
-                                            >
-                                                Copy
-                                            </button>
-                                        </div>
+                                    <div className="is-right">
+                                        <h3>Model answer</h3>
+                                        <RichTextRenderer text={detail.correct_answer_display || detail.correct_answer} />
                                     </div>
-                                    {detail.reasoning && (
-                                        <div className="results-answer-row">
-                                            <span className="label">Evaluation</span>
-                                            <div className="value"><RichTextRenderer text={detail.reasoning} className="results-rich-text" /></div>
-                                        </div>
-                                    )}
-                                    {detail.explanation && (
-                                        <div className="results-answer-row">
-                                            <span className="label">Explanation</span>
-                                            <div className="value"><RichTextRenderer text={detail.explanation} className="results-rich-text" /></div>
-                                        </div>
-                                    )}
+                                    {detail.reasoning && <RichTextRenderer text={detail.reasoning} className="results-muted" />}
                                 </div>
-                            </article>
-                        ))}
-                    </div>
-                </section>
+                            )}
 
-                <section className="results-actions-card">
-                    <h3>Rate this quiz experience</h3>
-                       <div className="results-rating-section">
-                           <div className="results-stars" role="group" aria-label="Rate quiz experience">
-                        {[1, 2, 3, 4, 5].map((star) => (
-                            <button
-                                key={star}
-                                type="button"
-                                className={`results-star ${(hoverRating || rating) >= star ? 'active' : ''}`}
-                                   aria-label={`Rate ${star} star${star > 1 ? 's' : ''}`}
-                                onMouseEnter={() => !feedbackSent && setHoverRating(star)}
-                                onMouseLeave={() => setHoverRating(0)}
-                                onClick={() => !feedbackSent && submitFeedback(star)}
-                                   disabled={feedbackSent}
-                            >
-                                   ★
-                            </button>
-                        ))}
-                           </div>
-                           {feedbackSent && <p className="results-feedback-done">{feedbackMessage || 'Thanks for your feedback!'}</p>}
-                    </div>
+                            {detail.explanation && (
+                                <div className="results-why">
+                                    <h3>Why</h3>
+                                    <RichTextRenderer text={detail.explanation} />
+                                </div>
+                            )}
+                        </article>
+                    );
+                })}
 
-                    <div className="results-actions-section">
-                        <div className="results-actions-row results-actions-row-downloads">
-                            <button className="results-action-btn download-btn" onClick={() => downloadAsText(results)}>
-                                <span>Download TXT</span>
-                            </button>
-                            <button className="results-action-btn download-btn" onClick={() => downloadAsPDF(results)}>
-                                <span>Download PDF</span>
-                            </button>
-                            <button className="results-action-btn download-btn" onClick={() => downloadAsDOCX(results)}>
-                                <span>Download DOCX</span>
-                            </button>
+                <section className="results-card results-footer">
+                    <div>
+                        <h3>Rate this quiz</h3>
+                        <div className="results-stars" role="group" aria-label="Rate quiz experience">
+                            {[1, 2, 3, 4, 5].map((star) => (
+                                <button
+                                    key={star}
+                                    type="button"
+                                    className={(hoverRating || rating) >= star ? 'active' : ''}
+                                    aria-label={`Rate ${star} star${star > 1 ? 's' : ''}`}
+                                    onMouseEnter={() => !feedbackSent && setHoverRating(star)}
+                                    onMouseLeave={() => setHoverRating(0)}
+                                    onClick={() => !feedbackSent && submitFeedback(star)}
+                                    disabled={feedbackSent}
+                                >
+                                    ★
+                                </button>
+                            ))}
                         </div>
-
-                        <div className="results-actions-row results-actions-row-secondary">
-                            <Link to="/quiz/create" className="results-action-btn secondary-btn">
-                                Generate New Quiz
-                            </Link>
-                            <button className="results-action-btn secondary-btn" onClick={handleShare}>
-                                <span>Share Results</span>
-                            </button>
+                        {feedbackSent && <p className="results-muted">{feedbackMessage || 'Thanks for your feedback!'}</p>}
+                    </div>
+                    <div>
+                        <h3>Download</h3>
+                        <div className="results-buttons">
+                            <button className="results-btn" onClick={() => downloadAsPDF(results)}>PDF</button>
+                            <button className="results-btn" onClick={() => downloadAsDOCX(results)}>DOCX</button>
+                            <button className="results-btn" onClick={() => downloadAsText(results)}>TXT</button>
                         </div>
                     </div>
                 </section>
 
-                <section className="results-donate-nudge">
-                    <p>Enjoying Ocasia? Help keep it free for every student.</p>
-                    <Link to="/donate" className="results-donate-btn">Support Ocasia →</Link>
-                </section>
-            </div>
+                <p className="results-donate">
+                    Enjoying Ocasia? Help keep it free for every student. <Link to="/donate">Support Ocasia →</Link>
+                </p>
+            </main>
             <Footer />
         </>
     );
