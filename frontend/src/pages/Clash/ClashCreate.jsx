@@ -2,6 +2,9 @@ import { useState, useEffect, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import AppShell from "../../components/AppShell/AppShell";
 import "./Clash.css";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faCloudUploadAlt, faKeyboard, faUser, faUsers } from "@fortawesome/free-solid-svg-icons";
+import { DropZone, Segmented, Working } from "../../components/StudyUI";
 
 const DJANGO_API_URL = import.meta.env.VITE_DJANGO_API_URL;
 
@@ -38,6 +41,7 @@ export default function ClashCreate() {
   const [error, setError] = useState("");
 
   async function extractFile(file) {
+    if (!file) return;
     setFileName(`${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB)`);
     setIsExtracting(true);
     setStudyText("");
@@ -117,13 +121,7 @@ export default function ClashCreate() {
     <AppShell>
       <div className="clash-create-page">
         {(loading || isExtracting) && (
-          <div className="clash-loading-overlay">
-            <div className="clash-loading-card">
-              <div className="clash-spinner" />
-              <h3>Please wait</h3>
-              <p>{isExtracting ? "Extracting text from file…" : loadingMsg}</p>
-            </div>
-          </div>
+          <Working message={isExtracting ? "Extracting text from file…" : loadingMsg} />
         )}
 
         {/* ── Hero ── */}
@@ -155,170 +153,85 @@ export default function ClashCreate() {
           </div>
           <div className="clash-hero-visual">
             <div className="clash-hero-player">
-              <div className="clash-hero-circle">🎮</div>
+              <div className="clash-hero-circle"><FontAwesomeIcon icon={faUser} /></div>
               <span className="clash-hero-player-label">Host</span>
             </div>
             <div className="clash-hero-vs-badge">VS</div>
             <div className="clash-hero-player">
-              <div className="clash-hero-circle">🏆</div>
+              <div className="clash-hero-circle"><FontAwesomeIcon icon={faUsers} /></div>
               <span className="clash-hero-player-label">Players</span>
             </div>
           </div>
         </div>
 
-        {/* ── Host / Join toggle ── */}
-        <div className="clash-tab-toggle">
-          <button
-            className={`clash-tab-btn${tab === "host" ? " active" : ""}`}
-            onClick={() => { setTab("host"); setError(""); }}
-            type="button"
-          >
-            Host a Room
-          </button>
-          <button
-            className={`clash-tab-btn${tab === "join" ? " active" : ""}`}
-            onClick={() => { setTab("join"); setError(""); }}
-            type="button"
-          >
-            Join a Room
-          </button>
-        </div>
+        <Segmented label="Host or join" value={tab} onChange={(next) => { setTab(next); setError(""); }}
+          options={[["host", "Host a room"], ["join", "Join a room"]]} />
 
-        {/* ── Active panel ── */}
+        {error && <div className="st-alert" role="alert">{error}</div>}
+
         {tab === "host" ? (
-          <form className="clash-panel clash-panel-single" onSubmit={handleCreate}>
-            <p className="clash-panel-sub">
-              Pick a topic and settings. Share the room code when ready to start.
-            </p>
-
-            <div className="clash-field">
-              <label htmlFor="cc-subject">Topic</label>
-              <input
-                id="cc-subject"
-                value={subject}
-                onChange={e => { setSubject(e.target.value); setError(""); }}
-                placeholder="e.g. Cell biology, World War II, Python…"
-                disabled={loading}
-              />
-            </div>
-
-            {/* ── Source material tabs ── */}
-            <div className="clash-source-tab-group">
-              <button
-                type="button"
-                className={`clash-source-tab${sourceTab === "file" ? " active" : ""}`}
-                onClick={() => setSourceTab("file")}
-                disabled={loading}
-              >
-                File
-              </button>
-              <button
-                type="button"
-                className={`clash-source-tab${sourceTab === "text" ? " active" : ""}`}
-                onClick={() => setSourceTab("text")}
-                disabled={loading}
-              >
-                Text
-              </button>
-            </div>
-
-            {sourceTab === "file" && (
-              <div className="clash-source-content clash-source-slide-in">
-                <div
-                  className="clash-upload-zone"
-                  onDragOver={e => e.preventDefault()}
-                  onDrop={e => {
-                    e.preventDefault();
-                    const file = e.dataTransfer.files[0];
-                    if (file) extractFile(file);
-                  }}
-                >
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    id="clash-file-input"
-                    className="clash-hidden-file-input"
-                    accept=".pdf,.docx,.ppt,.pptx,.txt"
-                    onChange={e => { if (e.target.files[0]) extractFile(e.target.files[0]); }}
-                    disabled={loading || isExtracting}
-                  />
-                  <div className="clash-upload-icon">↑</div>
-                  <div className="clash-upload-text">Upload your study material</div>
-                  <div className="clash-upload-desc">PDF, DOCX, PPT, PPTX, TXT</div>
-                  <label htmlFor="clash-file-input" className="clash-select-file-btn">
-                    {isExtracting ? "Extracting…" : "Select file"}
-                  </label>
-                  {fileName && (
-                    <span className="clash-file-name-display">
-                      {studyText
-                        ? `${fileName} — ${studyText.length.toLocaleString()} chars extracted`
-                        : fileName}
-                    </span>
-                  )}
+          <form onSubmit={handleCreate} noValidate>
+            <section className="st-card">
+              <h2>Study material (optional)</h2>
+              <Segmented label="Material source" value={sourceTab} onChange={setSourceTab} options={[
+                ["file", "File", faCloudUploadAlt],
+                ["text", "Text", faKeyboard],
+              ]} />
+              {sourceTab === "file" ? (
+                <div>
+                  <DropZone inputRef={fileInputRef} accept=".pdf,.docx,.ppt,.pptx,.txt" onFile={extractFile}
+                    busy={isExtracting} hint="PDF, DOCX, PPT, PPTX or TXT"
+                    fileName={fileName && studyText
+                      ? `${fileName}, ${studyText.length.toLocaleString()} characters read`
+                      : fileName} />
                 </div>
-              </div>
-            )}
-
-            {sourceTab === "text" && (
-              <div className="clash-source-content clash-source-slide-in">
-                <textarea
-                  className="clash-source-textarea"
-                  placeholder="Paste your notes, lecture slides, or any study material here…"
-                  value={studyText}
-                  onChange={e => { setStudyText(e.target.value); setError(""); }}
-                  disabled={loading}
-                />
-                <div className="clash-char-count">
-                  <span>{studyText.length}</span> / 50 000 characters
+              ) : (
+                <div>
+                  <textarea className="st-input is-tall" aria-label="Study text" value={studyText}
+                    placeholder="Paste your notes here…" disabled={loading}
+                    onChange={(e) => { setStudyText(e.target.value); setError(""); }} />
+                  <div className="st-muted">{studyText.length.toLocaleString()} / 50,000 characters</div>
                 </div>
-              </div>
-            )}
+              )}
+            </section>
 
-            <div className="clash-fields-row">
-              <div className="clash-field">
-                <label htmlFor="cc-diff">Difficulty</label>
-                <select id="cc-diff" value={difficulty} onChange={e => setDifficulty(e.target.value)} disabled={loading}>
-                  <option value="easy">Easy</option>
-                  <option value="medium">Medium</option>
-                  <option value="hard">Hard</option>
-                </select>
+            <section className="st-card">
+              <h2>Your clash</h2>
+              <label className="st-field">
+                <span>Topic</span>
+                <input className="st-input" value={subject} disabled={loading}
+                  onChange={(e) => { setSubject(e.target.value); setError(""); }}
+                  placeholder="e.g. Cell biology, World War II, Python…" />
+              </label>
+              <div className="st-field">
+                <span>Difficulty</span>
+                <Segmented label="Difficulty" value={difficulty} onChange={setDifficulty}
+                  options={[["easy", "Easy"], ["medium", "Medium"], ["hard", "Hard"]]} />
               </div>
-              <div className="clash-field">
-                <label htmlFor="cc-num">Questions</label>
-                <select id="cc-num" value={numQuestions} onChange={e => setNumQuestions(Number(e.target.value))} disabled={loading}>
-                  <option value={5}>5</option>
-                  <option value={10}>10</option>
-                  <option value={15}>15</option>
-                  <option value={20}>20</option>
-                  <option value={25}>25</option>
-                  <option value={30}>30</option>
-                </select>
+              <div className="st-field">
+                <span>Questions</span>
+                <Segmented label="Questions" value={numQuestions} onChange={setNumQuestions}
+                  options={[5, 10, 15, 20, 25, 30].map((n) => [n, n])} />
               </div>
-              <div className="clash-field">
-                <label htmlFor="cc-time">Time per Question</label>
-                <select id="cc-time" value={timePerQuestion} onChange={e => setTimePerQuestion(Number(e.target.value))} disabled={loading}>
-                  <option value={10}>10s — Fast</option>
-                  <option value={15}>15s</option>
-                  <option value={20}>20s — Standard</option>
-                  <option value={30}>30s — Relaxed</option>
-                </select>
+              <div className="st-field">
+                <span>Time per question</span>
+                <Segmented label="Time per question" value={timePerQuestion} onChange={setTimePerQuestion}
+                  options={[10, 15, 20, 30].map((n) => [n, `${n}s`])} />
               </div>
-            </div>
+            </section>
 
-            <button className="clash-btn-primary" type="submit" disabled={loading || isExtracting}>
-              Create Room
+            <button className="st-btn is-primary is-big" type="submit" disabled={loading || isExtracting}>
+              Create room
             </button>
           </form>
         ) : (
-          <form className="clash-panel clash-panel-single" onSubmit={handleJoin}>
-            <p className="clash-panel-sub">
-              Enter the 6-character code shared by the host.
-            </p>
-
+          <form className="st-card" onSubmit={handleJoin}>
+            <h2>Enter the room code</h2>
+            <p className="st-muted">The host shares a 6-character code.</p>
             <div className="clash-join-code-wrap">
-              <p className="clash-join-code-hint">Room code</p>
               <input
                 className="clash-code-input"
+                aria-label="Room code"
                 value={joinCode}
                 onChange={e => { setJoinCode(e.target.value.toUpperCase()); setError(""); }}
                 placeholder="XXXXXX"
@@ -328,18 +241,11 @@ export default function ClashCreate() {
                 spellCheck={false}
               />
             </div>
-
-            <button
-              className="clash-btn-primary"
-              type="submit"
-              disabled={loading || joinCode.length < 6}
-            >
-              Join Room
+            <button className="st-btn is-primary is-big" type="submit" disabled={loading || joinCode.length < 6}>
+              Join room
             </button>
           </form>
         )}
-
-        {error && <p className="clash-error">{error}</p>}
       </div>
     </AppShell>
   );

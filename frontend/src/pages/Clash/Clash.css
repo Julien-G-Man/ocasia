@@ -1648,3 +1648,36 @@
   border-top: 1px solid var(--clash-border);
 }
 
+
+/* Same typeface as the rest of the app */
+.clash-create-page,
+.clash-lobby-page,
+.clash-play-page,
+.clash-results-page,
+.clash-history-page { font-family: 'Outfit', sans-serif; }
+.clash-create-page button,
+.clash-lobby-page button,
+.clash-play-page button,
+.clash-results-page button { font-family: inherit; }
+.clash-hero-circle { color: #ffffff; }
+
+/* Play page: same weight as the quiz page */
+.clash-play-page .clash-timer-bar-wrap { height: 12px; border: none; border-radius: 99px; background: #e2e8f0; }
+.clash-play-page .clash-timer-num { min-width: 58px; font-size: 1.6rem; }
+.clash-play-page .clash-progress-label { font-size: 0.95rem; }
+.clash-play-page .clash-question-card { padding: 28px 24px; border-color: #e2e8f0; border-radius: 16px; background: #ffffff; }
+.clash-play-page .clash-question-text { font-size: 1.3rem; line-height: 1.55; }
+.clash-play-page .clash-option-btn { align-items: center; gap: 14px; min-height: 72px; padding: 14px 16px; border-radius: 14px; font-size: 1.02rem; }
+.clash-play-page .clash-option-letter { display: grid; place-items: center; width: 34px; height: 34px; margin: 0; border-radius: 9px; background: #f1f5f9; color: #0f172a; font-size: 0.95rem; }
+.clash-play-page .clash-option-btn.selected { border-color: var(--primary-color); background: #eff6ff; box-shadow: 0 0 0 1px var(--primary-color); }
+.clash-play-page .clash-option-btn.selected .clash-option-letter { background: var(--primary-color); color: #ffffff; }
+.clash-play-page .clash-option-btn.correct { border-color: var(--clash-green); box-shadow: 0 0 0 1px var(--clash-green); }
+.clash-play-page .clash-option-btn.correct .clash-option-letter { background: var(--clash-green); color: #ffffff; }
+.clash-play-page .clash-option-btn.incorrect { border-color: var(--clash-red); box-shadow: none; }
+.clash-play-page .clash-option-btn.incorrect .clash-option-letter { background: var(--clash-red); color: #ffffff; }
+.clash-reconnect { margin-bottom: 12px; padding: 10px 14px; border: 1px solid #fcd34d; border-radius: 10px; background: #fffbeb; color: #b45309; font-weight: 600; text-align: center; }
+
+@media (max-width: 720px) {
+  .clash-play-page .clash-question-text { font-size: 1.12rem; }
+  .clash-play-page .clash-option-btn { min-height: 60px; }
+}
