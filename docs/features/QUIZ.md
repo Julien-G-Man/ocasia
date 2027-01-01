@@ -140,9 +140,9 @@ The tutor receives **all** `TopicPerformance` rows (no minimum threshold) plus t
 
 ### Historical Backfill
 
-Migration `0003_backfill_topic_performance` automatically populates `TopicPerformance` and `QuizTopicSchedule` from all existing `QuizSession` rows on first deploy. Safe to re-run — `TopicPerformance` rows are replaced with the full aggregate and `QuizTopicSchedule` rows are only initialised if they don't exist yet.
+Migration `0003_backfill_topic_performance` automatically populates `TopicPerformance` and `QuizTopicSchedule` from all existing `QuizSession` rows on first deploy. The migration has already run and does not run again.
 
-A management command is also available for manual re-sync after a DB restore:
+A management command is also available for filling gaps after a DB restore. It is safe to re-run: `TopicPerformance` rows are only built (one per subject) for users who have none, and existing `QuizTopicSchedule` rows are left alone.
 ```
 uv run manage.py backfill_topic_performance
 uv run manage.py backfill_topic_performance --dry-run
