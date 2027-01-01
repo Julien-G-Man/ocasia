@@ -31,7 +31,7 @@ logger = logging.getLogger(__name__)
 BASE_POINTS = 1000
 SPEED_BONUS_MAX = 500
 COUNTDOWN_SECONDS = 3
-ANSWER_REVEAL_SECONDS = 10  # pause between question end and next question
+ANSWER_REVEAL_SECONDS = 10  # shortest time the answer stays up before the next question
 POLL_INTERVAL = 1.0         # how often the game loop checks if all answered
 
 
@@ -100,6 +100,7 @@ class ClashConsumer(AsyncJsonWebsocketConsumer):
                     remaining = max(0.0, self.room.time_per_question - elapsed)
                     await self.send_json({
                         'type': 'game_catchup',
+                        'open': state.get('open', False),
                         'index': q_idx,
                         'total': len(questions),
                         'question': q.get('question', ''),
@@ -226,10 +227,12 @@ class ClashConsumer(AsyncJsonWebsocketConsumer):
                         break
 
                 state = await self._get_state()
+                pause = ANSWER_REVEAL_SECONDS
                 if state:
-                    await self._broadcast_question_end(state, idx)
+                    pause = self._pause_after_question(state.get('question_start_time', 0))
+                    await self._broadcast_question_end(state, idx, pause)
 
-                await asyncio.sleep(ANSWER_REVEAL_SECONDS)
+                await asyncio.sleep(pause)
 
             await self._finish_game()
         except asyncio.CancelledError:
@@ -258,7 +261,12 @@ class ClashConsumer(AsyncJsonWebsocketConsumer):
             'server_time': time.time(),
         })
 
-    async def _broadcast_question_end(self, state, idx):
+    def _pause_after_question(self, question_start: float) -> float:
+        """The question's clock runs out before the next one, even if everyone answered early."""
+        remaining = question_start + self.room.time_per_question - time.time()
+        return max(remaining, ANSWER_REVEAL_SECONDS)
+
+    async def _broadcast_question_end(self, state, idx, next_in=ANSWER_REVEAL_SECONDS):
         # Guard: broadcast only once per question index
         if state.get('ended_question') == idx:
             return
@@ -274,6 +282,7 @@ class ClashConsumer(AsyncJsonWebsocketConsumer):
         await self.channel_layer.group_send(self.group_name, {
             'type': 'clash.question_ended',
             'index': idx,
+            'next_in': next_in,
             'correct_answer': q.get('answer', ''),
             'explanation': q.get('explanation', ''),
             'top3': ranking[:3],

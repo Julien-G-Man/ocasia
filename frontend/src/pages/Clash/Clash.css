@@ -1681,3 +1681,5 @@
   .clash-play-page .clash-question-text { font-size: 1.12rem; }
   .clash-play-page .clash-option-btn { min-height: 60px; }
 }
+
+.clash-next-in { margin: 12px 0 0; color: #0f172a; font-size: 1.05rem; font-weight: 700; text-align: center; }

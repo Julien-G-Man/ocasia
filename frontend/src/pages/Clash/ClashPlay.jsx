@@ -50,6 +50,7 @@ export default function ClashPlay() {
   const [selectedAnswer, setSelectedAnswer] = useState(null);
   const [feedback, setFeedback] = useState(null);
   const [reveal, setReveal] = useState(null);
+  const [nextIn, setNextIn] = useState(0); // seconds until the next question
 
   // Persistent standings — updated on question_ended, never cleared
   const [standings, setStandings] = useState([]);
@@ -77,6 +78,12 @@ export default function ClashPlay() {
       if (left <= 0) clearInterval(timerRef.current);
     }, 100);
   }
+
+  useEffect(() => {
+    if (nextIn <= 0) return;
+    const id = setTimeout(() => setNextIn((s) => s - 1), 1000);
+    return () => clearTimeout(id);
+  }, [nextIn]);
 
   // Fetch room meta if not passed via nav state
   useEffect(() => {
@@ -159,11 +166,12 @@ export default function ClashPlay() {
             const given = msg.type === "game_catchup" && confirmedRef.current?.index === msg.index
               ? confirmedRef.current.answer
               : null;
-            const closed = msg.type === "game_catchup" && msg.time_remaining <= 0;
+            const closed = msg.type === "game_catchup" && (msg.open === false || msg.time_remaining <= 0);
             const next = given || closed ? "answered" : "question";
             setSelectedAnswer(given);
             setFeedback(null);
             setReveal(null);
+            setNextIn(0);
             setPhase(next); phaseRef.current = next;
 
             if (msg.type === "game_catchup") {
@@ -187,7 +195,8 @@ export default function ClashPlay() {
           }
 
           case "clash.question_ended": {
-            clearInterval(timerRef.current);
+            // The clock keeps running; the next question starts when it reaches zero.
+            setNextIn(Math.ceil(msg.next_in ?? 0));
             setReveal(msg);
             setStandings(msg.top3 || []);
 
@@ -341,6 +350,12 @@ export default function ClashPlay() {
             <div className="clash-explanation">
               <strong>Explanation: </strong>{reveal.explanation}
             </div>
+          )}
+
+          {phase === "reveal" && nextIn > 0 && (
+            <p className="clash-next-in">
+              {qIndex + 1 < qTotal ? "Next question" : "Results"} in {nextIn}s
+            </p>
           )}
 
           {/* Waiting */}
