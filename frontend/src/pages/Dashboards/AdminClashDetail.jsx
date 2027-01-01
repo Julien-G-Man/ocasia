@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import AdminAppShell from '../../components/AppShell/AdminAppShell';
 import { useAuth } from '../../context/AuthContext';
 import './AdminDashboard.css';
+import Medal from "../Clash/Medal";
 
 const DJANGO_API_URL = import.meta.env.VITE_DJANGO_API_URL;
 
@@ -133,7 +134,7 @@ export default function AdminClashDetail() {
                           <tr key={p.username}>
                             <td data-label="Rank">
                               <span style={{ fontSize: '1.1em', ...medalStyle(displayRank) }}>
-                                {displayRank === 1 ? '🥇' : displayRank === 2 ? '🥈' : displayRank === 3 ? '🥉' : `#${displayRank}`}
+                                <Medal rank={displayRank} />
                               </span>
                             </td>
                             <td data-label="Player">

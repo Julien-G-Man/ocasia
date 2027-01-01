@@ -2,10 +2,12 @@ import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import AppShell from "../../components/AppShell/AppShell";
 import "./Clash.css";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faCheck } from "@fortawesome/free-solid-svg-icons";
+import Medal from "./Medal";
 
 const DJANGO_API_URL = import.meta.env.VITE_DJANGO_API_URL;
 
-const MEDAL_EMOJI = { 1: "🥇", 2: "🥈", 3: "🥉" };
 const LETTERS = ["A", "B", "C", "D", "E"];
 
 function PlayerAvatar({ entry, className = "" }) {
@@ -113,7 +115,7 @@ export default function ClashHistoryDetail() {
         {myEntry && (
           <div className={`clash-my-result-card ${myEntry.rank <= 3 ? "top" : ""}`}>
             <div className="clash-my-result-rank">
-              {MEDAL_EMOJI[myEntry.rank] ?? `#${myEntry.rank}`}
+              <Medal rank={myEntry.rank} />
             </div>
             <div>
               <p className="clash-my-result-label">
@@ -154,7 +156,7 @@ export default function ClashHistoryDetail() {
             return (
               <div key={entry.username} className={`clash-ranking-row ${isMe ? "is-me" : ""}`}>
                 <div className={`clash-ranking-num ${entry.rank <= 3 ? "top" : ""}`}>
-                  {MEDAL_EMOJI[entry.rank] ?? `#${entry.rank}`}
+                  <Medal rank={entry.rank} />
                 </div>
                 <PlayerAvatar entry={entry} className="clash-ranking-avatar" />
                 <div className="clash-ranking-info">
@@ -218,7 +220,7 @@ export default function ClashHistoryDetail() {
                           >
                             <span className="clash-review-option-letter">{letter}</span>
                             {opt}
-                            {isCorrect && <span className="clash-review-correct-badge">✓ correct</span>}
+                            {isCorrect && <span className="clash-review-correct-badge"><FontAwesomeIcon icon={faCheck} /> correct</span>}
                           </div>
                         );
                       })}

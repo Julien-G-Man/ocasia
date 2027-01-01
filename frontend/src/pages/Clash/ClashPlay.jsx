@@ -56,7 +56,11 @@ export default function ClashPlay() {
   const [myScore, setMyScore] = useState(0);
   const [myRank, setMyRank] = useState(null);
 
+  const [reconnecting, setReconnecting] = useState(false);
+
   const wsRef = useRef(null);
+  const sentRef = useRef(null);      // last answer sent
+  const confirmedRef = useRef(null); // last answer the server received
   const timerRef = useRef(null);
   const phaseRef = useRef("connecting");
 
@@ -89,96 +93,136 @@ export default function ClashPlay() {
   // WebSocket
   useEffect(() => {
     if (!token) return;
-    const ws = new WebSocket(buildWsUrl(code, token));
-    wsRef.current = ws;
+    let ws;
+    let retryTimer;
+    let attempts = 0;
+    let stopped = false;
 
-    ws.onmessage = (ev) => {
-      let msg;
-      try { msg = JSON.parse(ev.data); } catch { return; }
-
-      switch (msg.type) {
-
-        case "clash.game_starting": {
-          let rem = msg.countdown ?? 3;
-          setPhase("countdown"); phaseRef.current = "countdown";
-          setCountdown(rem);
-          const iv = setInterval(() => {
-            rem -= 1;
-            setCountdown(rem);
-            if (rem <= 0) {
-              clearInterval(iv);
-              setPhase("connecting"); phaseRef.current = "connecting";
-            }
-          }, 1000);
-          break;
-        }
-
-        case "clash.new_question":
-        case "game_catchup": {
-          clearInterval(timerRef.current);
-          setQIndex(msg.index);
-          setQTotal(msg.total);
-          setQText(msg.question);
-          setQOptions(msg.options || []);
-          setSelectedAnswer(null);
-          setFeedback(null);
-          setReveal(null);
-          setPhase("question"); phaseRef.current = "question";
-
-          if (msg.type === "game_catchup") {
-            const tpq = msg.time_limit ?? timePerQuestion;
-            startTimer(tpq, msg.time_remaining);
-          } else {
-            const serverElapsed = msg.server_time
-              ? Math.max(0, Date.now() / 1000 - msg.server_time)
-              : 0;
-            const tpq = msg.time_limit ?? timePerQuestion;
-            startTimer(tpq, Math.max(0, tpq - serverElapsed));
-          }
-          break;
-        }
-
-        case "answer_confirmed": {
-          // Receipt only. The result arrives with the reveal.
-          setPhase("answered"); phaseRef.current = "answered";
-          break;
-        }
-
-        case "clash.question_ended": {
-          clearInterval(timerRef.current);
-          setReveal(msg);
-          setStandings(msg.top3 || []);
-
-          const mine = msg.results?.[myId];
-          const total = msg.your_scores?.[myId] ?? 0;
-          if (mine) {
-            setFeedback({ ...mine, total_score: total });
-            setMyScore(total);
-          }
-          setPhase("reveal"); phaseRef.current = "reveal";
-
-          if (myId && msg.your_scores) {
-            const sorted = Object.entries(msg.your_scores).sort(([, a], [, b]) => b - a);
-            const idx = sorted.findIndex(([uid]) => uid === myId);
-            if (idx >= 0) setMyRank(idx + 1);
-          }
-          break;
-        }
-
-        case "clash.game_finished": {
-          clearInterval(timerRef.current);
-          navigate(`/clash/results/${code}`, { state: { rankings: msg.rankings } });
-          break;
-        }
-
-        default: break;
+    // A dropped socket does not say why, so ask the room before trying again:
+    // the game may have ended while we were away.
+    async function reconnect() {
+      try {
+        const res = await fetch(`${DJANGO_API_URL}/clash/${code}/`, {
+          headers: { Authorization: `Token ${token}` },
+        });
+        const data = await res.json();
+        if (stopped) return;
+        if (res.status === 404) return navigate("/clash");
+        if (data.status === "finished") return navigate(`/clash/results/${code}`);
+        if (data.status === "waiting") return navigate(`/clash/lobby/${code}`);
+      } catch {
+        // still offline
       }
-    };
+      if (!stopped) connect();
+    }
 
-    ws.onerror = () => {};
-    ws.onclose = () => {};
+    function connect() {
+      ws = new WebSocket(buildWsUrl(code, token));
+      wsRef.current = ws;
+
+      ws.onopen = () => { attempts = 0; setReconnecting(false); };
+
+      ws.onclose = () => {
+        if (stopped) return;
+        setReconnecting(true);
+        retryTimer = setTimeout(reconnect, Math.min(1000 * 2 ** attempts++, 8000));
+      };
+
+      ws.onmessage = (ev) => {
+        let msg;
+        try { msg = JSON.parse(ev.data); } catch { return; }
+
+        switch (msg.type) {
+
+          case "clash.game_starting": {
+            let rem = msg.countdown ?? 3;
+            setPhase("countdown"); phaseRef.current = "countdown";
+            setCountdown(rem);
+            const iv = setInterval(() => {
+              rem -= 1;
+              setCountdown(rem);
+              if (rem <= 0) {
+                clearInterval(iv);
+                setPhase("connecting"); phaseRef.current = "connecting";
+              }
+            }, 1000);
+            break;
+          }
+
+          case "clash.new_question":
+          case "game_catchup": {
+            clearInterval(timerRef.current);
+            setQIndex(msg.index);
+            setQTotal(msg.total);
+            setQText(msg.question);
+            setQOptions(msg.options || []);
+            const given = msg.type === "game_catchup" && confirmedRef.current?.index === msg.index
+              ? confirmedRef.current.answer
+              : null;
+            const closed = msg.type === "game_catchup" && msg.time_remaining <= 0;
+            const next = given || closed ? "answered" : "question";
+            setSelectedAnswer(given);
+            setFeedback(null);
+            setReveal(null);
+            setPhase(next); phaseRef.current = next;
+
+            if (msg.type === "game_catchup") {
+              const tpq = msg.time_limit ?? timePerQuestion;
+              startTimer(tpq, msg.time_remaining);
+            } else {
+              const serverElapsed = msg.server_time
+                ? Math.max(0, Date.now() / 1000 - msg.server_time)
+                : 0;
+              const tpq = msg.time_limit ?? timePerQuestion;
+              startTimer(tpq, Math.max(0, tpq - serverElapsed));
+            }
+            break;
+          }
+
+          case "answer_confirmed": {
+            // Receipt only. The result arrives with the reveal.
+            confirmedRef.current = sentRef.current;
+            setPhase("answered"); phaseRef.current = "answered";
+            break;
+          }
+
+          case "clash.question_ended": {
+            clearInterval(timerRef.current);
+            setReveal(msg);
+            setStandings(msg.top3 || []);
+
+            const mine = msg.results?.[myId];
+            const total = msg.your_scores?.[myId] ?? 0;
+            if (mine) {
+              setFeedback({ ...mine, total_score: total });
+              setMyScore(total);
+            }
+            setPhase("reveal"); phaseRef.current = "reveal";
+
+            if (myId && msg.your_scores) {
+              const sorted = Object.entries(msg.your_scores).sort(([, a], [, b]) => b - a);
+              const idx = sorted.findIndex(([uid]) => uid === myId);
+              if (idx >= 0) setMyRank(idx + 1);
+            }
+            break;
+          }
+
+          case "clash.game_finished": {
+            clearInterval(timerRef.current);
+            navigate(`/clash/results/${code}`, { state: { rankings: msg.rankings } });
+            break;
+          }
+
+          default: break;
+        }
+      };
+    }
+
+    connect();
 
     return () => {
+      stopped = true;
+      clearTimeout(retryTimer);
       clearInterval(timerRef.current);
       ws.close();
     };
@@ -186,9 +230,11 @@ export default function ClashPlay() {
 
   function submitAnswer(answer) {
     if (phaseRef.current !== "question") return;
+    if (wsRef.current?.readyState !== WebSocket.OPEN) return;
+    sentRef.current = { index: qIndex, answer };
     setSelectedAnswer(answer);
     setPhase("answered"); phaseRef.current = "answered";
-    wsRef.current?.send(JSON.stringify({ type: "submit_answer", question_index: qIndex, answer }));
+    wsRef.current.send(JSON.stringify({ type: "submit_answer", question_index: qIndex, answer }));
   }
 
   const timerPct = timeLimit > 0 ? Math.min(100, (timeRemaining / timeLimit) * 100) : 0;
@@ -205,7 +251,7 @@ export default function ClashPlay() {
         <Navbar />
         <div className="clash-play-page clash-center-screen">
           <div className="clash-spinner" />
-          <p>Connecting to room…</p>
+          <p>{reconnecting ? "Connection lost. Reconnecting…" : "Connecting to room…"}</p>
         </div>
       </>
     );
@@ -229,6 +275,10 @@ export default function ClashPlay() {
     <>
     <Navbar />
     <div className="clash-play-page">
+
+      {reconnecting && (
+        <div className="clash-reconnect" role="status">Connection lost. Reconnecting…</div>
+      )}
 
       {/* Timer */}
       <div className="clash-timer-row">
@@ -263,7 +313,7 @@ export default function ClashPlay() {
                 <button
                   key={i}
                   className={cls}
-                  disabled={phase !== "question"}
+                  disabled={phase !== "question" || reconnecting}
                   onClick={() => submitAnswer(letter)}
                 >
                   <span className="clash-option-letter">{letter}</span>

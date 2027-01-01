@@ -4,7 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import Navbar from '../../components/Navbar';
 import RichTextRenderer from '../../utils/richTextRenderer';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faListUl } from '@fortawesome/free-solid-svg-icons';
+import { faArrowLeft, faArrowRight, faClock, faFlag } from '@fortawesome/free-solid-svg-icons';
 import './Quiz.css';
 import djangoApi, { AI_REQUEST, DJANGO_HEALTH_ENDPOINT } from '../../services/api';
 
@@ -26,7 +26,6 @@ const Quiz = () => {
     const [timeRemaining, setTimeRemaining] = useState(0);
     const [timerInitialized, setTimerInitialized] = useState(false);
     const [isTimeHidden, setIsTimeHidden] = useState(false);
-    const [isPanelOpen, setIsPanelOpen] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submitError, setSubmitError] = useState(null);
     const [timeUpBanner, setTimeUpBanner] = useState(false);
@@ -164,50 +163,61 @@ const Quiz = () => {
     }
 
     const currentQ = allQuestions[currentIndex];
-    const isAnswered = !!userAnswers[currentIndex];
     const hasOptions = Array.isArray(currentQ.options) && currentQ.options.length > 0;
-    const timerClass = timeRemaining <= 60 ? 'quiz-timer-pill--danger'
-        : timeRemaining <= 300 ? 'quiz-timer-pill--warn'
-        : '';
+    const flagged = !!flaggedQuestions[currentIndex];
+    const answered = allQuestions.filter((_, i) => userAnswers[i]?.trim()).length;
+    const isLast = currentIndex === allQuestions.length - 1;
+    const timerTone = timeRemaining <= 60 ? 'is-danger' : timeRemaining <= 300 ? 'is-warn' : '';
 
     return (
         <>
             <Navbar brandOnly />
-            <div className="quiz-page" onClick={pingServers}>
-                <header className="quiz-page-header">
-                    <div>
-                        <h1>{quizData.subject || 'Quiz'}</h1>
+            <main className="quiz-page" onClick={pingServers}>
+                <section className="quiz-card quiz-head">
+                    <div className="quiz-head-row">
+                        <div>
+                            <h1>{quizData.subject || 'Quiz'}</h1>
+                            <p>{answered} of {allQuestions.length} answered</p>
+                        </div>
+                        <button type="button" className={`quiz-timer ${timerTone}`}
+                            onClick={() => setIsTimeHidden(!isTimeHidden)}
+                            aria-label={isTimeHidden ? 'Show the time left' : 'Hide the time left'}>
+                            <FontAwesomeIcon icon={faClock} />
+                            <span>{isTimeHidden ? 'Show time' : formatTime(timeRemaining)}</span>
+                        </button>
                     </div>
-                    <p className="quiz-progress-copy">Question {currentIndex + 1} of {allQuestions.length}</p>
-                </header>
 
-                <section className="quiz-top-shell">
-                    <div className={`quiz-timer-pill ${timerClass}`}>
-                        <span className="quiz-timer-label">Time Left</span>
-                        <span className={`quiz-timer-value ${isTimeHidden ? 'invisible' : ''}`}>{formatTime(timeRemaining)}</span>
-                    </div>
-                    <button className="quiz-hide-btn" onClick={() => setIsTimeHidden(!isTimeHidden)}>
-                        {isTimeHidden ? 'Show' : 'Hide'}
-                    </button>
+                    <nav className="quiz-steps" aria-label="Questions">
+                        {allQuestions.map((_, i) => (
+                            <button
+                                key={i}
+                                type="button"
+                                aria-current={currentIndex === i ? 'step' : undefined}
+                                aria-label={`Question ${i + 1}${userAnswers[i] ? ', answered' : ''}${flaggedQuestions[i] ? ', flagged' : ''}`}
+                                className={[
+                                    userAnswers[i] ? 'is-answered' : '',
+                                    flaggedQuestions[i] ? 'is-flagged' : '',
+                                ].join(' ').trim()}
+                                onClick={() => setCurrentIndex(i)}
+                            >
+                                {i + 1}
+                            </button>
+                        ))}
+                    </nav>
                 </section>
 
-                <section className="quiz-meta-shell">
-                    <div className="quiz-meta-row">
-                        <h2 className="quiz-meta-title">Question {currentIndex + 1}</h2>
-                        <p className="quiz-meta-status">{isAnswered ? 'Answered' : 'Not yet answered'}</p>
-                    </div>
-                    <button className={`quiz-flag-link ${flaggedQuestions[currentIndex] ? 'active' : ''}`} onClick={toggleFlag}>
-                        {flaggedQuestions[currentIndex] ? 'Unflag question' : 'Flag question'}
-                    </button>
-                </section>
+                <section className="quiz-card">
+                    <header className="quiz-question-head">
+                        <span>Question {currentIndex + 1} of {allQuestions.length}</span>
+                        <button type="button" className={flagged ? 'is-on' : ''} aria-pressed={flagged} onClick={toggleFlag}>
+                            <FontAwesomeIcon icon={faFlag} /> {flagged ? 'Flagged' : 'Flag'}
+                        </button>
+                    </header>
 
-                <section className="quiz-question-shell">
-                    <div className="quiz-question-body">
-                        <RichTextRenderer text={currentQ.question} className="quiz-rich-text" />
-                    </div>
+                    <RichTextRenderer text={currentQ.question} className="quiz-question-text" />
 
                     {hasOptions ? (
-                        <div className="quiz-options-list" role="radiogroup" aria-label="Answer choices">
+                        <div className="quiz-options" role="radiogroup" aria-label="Answer choices">
                             {currentQ.options.map((opt, idx) => {
                                 const letter = String.fromCharCode(65 + idx);
                                 const checked = userAnswers[currentIndex] === letter;
@@ -215,105 +225,50 @@ const Quiz = () => {
                                     <button
                                         key={idx}
                                         type="button"
-                                        className={`quiz-option-row ${checked ? 'selected' : ''}`}
+                                        role="radio"
+                                        aria-checked={checked}
+                                        className="quiz-option"
                                         onClick={() => handleAnswer(letter)}
                                     >
-                                        <span className="quiz-option-dot" aria-hidden="true" />
-                                        <span className="quiz-option-letter" aria-hidden="true">{letter}.</span>
-                                        <div className="quiz-option-text">
-                                            <RichTextRenderer text={opt} className="quiz-rich-text quiz-option-rich-text" />
-                                        </div>
+                                        <i>{letter}</i>
+                                        <RichTextRenderer text={opt} />
                                     </button>
                                 );
                             })}
                         </div>
                     ) : (
-                        <div className="quiz-short-answer-wrap">
-                            <label className="quiz-short-answer-label" htmlFor="quiz-short-answer">Your answer</label>
-                            <input
-                                id="quiz-short-answer"
-                                type="text"
-                                className="quiz-short-answer-input"
-                                placeholder="Type your short answer here"
-                                value={userAnswers[currentIndex] || ''}
-                                onChange={(e) => handleAnswer(e.target.value)}
-                            />
-                        </div>
+                        <textarea
+                            className="quiz-written"
+                            rows={4}
+                            aria-label="Your answer"
+                            placeholder="Type your answer"
+                            value={userAnswers[currentIndex] || ''}
+                            onChange={(e) => handleAnswer(e.target.value)}
+                        />
                     )}
                 </section>
 
-                <section className="quiz-actions-shell">
-                    <button
-                        className="quiz-btn quiz-btn-muted"
-                        disabled={currentIndex === 0}
-                        onClick={() => setCurrentIndex((prev) => prev - 1)}
-                    >
-                        Previous
+                <div className="quiz-actions">
+                    <button type="button" className="quiz-btn" disabled={currentIndex === 0}
+                        onClick={() => setCurrentIndex((prev) => prev - 1)}>
+                        <FontAwesomeIcon icon={faArrowLeft} /> Previous
                     </button>
 
-                    {currentIndex === allQuestions.length - 1 ? (
-                        <button className="quiz-btn quiz-btn-primary" onClick={submitQuiz} disabled={isSubmitting}>
-                            {isSubmitting ? 'Submitting...' : 'Finish and Submit'}
+                    {isLast ? (
+                        <button type="button" className="quiz-btn is-primary" onClick={submitQuiz} disabled={isSubmitting}>
+                            {isSubmitting ? 'Submitting…' : 'Finish and submit'}
                         </button>
                     ) : (
-                        <button className="quiz-btn quiz-btn-primary" onClick={() => setCurrentIndex((prev) => prev + 1)}>
-                            Next
+                        <button type="button" className="quiz-btn is-primary"
+                            onClick={() => setCurrentIndex((prev) => prev + 1)}>
+                            Next <FontAwesomeIcon icon={faArrowRight} />
                         </button>
                     )}
-                </section>
+                </div>
 
-                {timeUpBanner && (
-                    <div className="quiz-timesup-banner">Time's up! Submitting your answers…</div>
-                )}
-                {submitError && (
-                    <div className="quiz-error-banner">{submitError}</div>
-                )}
-
-                <button
-                    className="quiz-float-toggle"
-                    onClick={() => setIsPanelOpen((prev) => !prev)}
-                    aria-label={isPanelOpen ? 'Close question navigator' : 'Open question navigator'}
-                    aria-expanded={isPanelOpen}
-                >
-                    <FontAwesomeIcon icon={faListUl} />
-                </button>
-
-                <aside className={`quiz-navigator ${isPanelOpen ? 'open' : ''}`}>
-                    <div className="quiz-navigator-head">
-                        <h3>Questions</h3>
-                        <button type="button" className="quiz-navigator-close" onClick={() => setIsPanelOpen(false)} aria-label="Close navigator">
-                            ×
-                        </button>
-                    </div>
-
-                    <div className="quiz-navigator-grid">
-                        {allQuestions.map((_, i) => (
-                            <button
-                                key={i}
-                                type="button"
-                                className={[
-                                    'quiz-nav-cell',
-                                    currentIndex === i ? 'current' : '',
-                                    userAnswers[i] ? 'answered' : '',
-                                    flaggedQuestions[i] ? 'flagged' : '',
-                                ].join(' ').trim()}
-                                onClick={() => {
-                                    setCurrentIndex(i);
-                                    setIsPanelOpen(false);
-                                }}
-                            >
-                                {i + 1}
-                            </button>
-                        ))}
-                    </div>
-
-                    <div className="quiz-navigator-footer">
-                        <button type="button" className="quiz-navigator-close-btn" onClick={() => setIsPanelOpen(false)}>
-                            Close sidebar
-                        </button>
-                    </div>
-                </aside>
-            </div>
+                {timeUpBanner && <div className="quiz-banner">Time's up! Submitting your answers…</div>}
+                {submitError && <div className="quiz-banner is-error" role="alert">{submitError}</div>}
+            </main>
         </>
     );
 };

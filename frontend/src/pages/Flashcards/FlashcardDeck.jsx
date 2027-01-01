@@ -6,7 +6,7 @@ import djangoApi, { getApiErrorMessage } from "../../services/api";
 import RichTextRenderer from "../../utils/richTextRenderer";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faBook, faTrash, faArrowLeft } from "@fortawesome/free-solid-svg-icons";
-import "./Flashcards.css";
+import "../../components/StudyUI.css";
 import "../Dashboards/Dashboard.css";
 
 export default function FlashcardDeck() {
@@ -19,6 +19,8 @@ export default function FlashcardDeck() {
   const [loading, setLoading] = useState(true);
   const [explainingId, setExplainingId] = useState(null);
   const [explanations, setExplanations] = useState({});
+  // Answers start hidden so the student can try to recall them first.
+  const [revealed, setRevealed] = useState({});
   const [error, setError] = useState("");
   const [editingId, setEditingId] = useState(null);
   const [editQuestion, setEditQuestion] = useState("");
@@ -152,111 +154,78 @@ export default function FlashcardDeck() {
   return (
     <AppShell>
       <main className="db-main">
-        <div className="db-tab">
-
-          <div className="db-page-header" style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap", gap: "12px" }}>
+        <div className="st-col">
+          <header className="st-head">
             <div>
-              <h1>{title || "Flashcard Deck"}</h1>
-              <p>{cards.length} card{cards.length !== 1 ? "s" : ""} in this deck</p>
+              <h1>{title || "Flashcard deck"}</h1>
+              <p>{cards.length} card{cards.length !== 1 ? "s" : ""}</p>
             </div>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <button className="db-btn db-btn-ghost" onClick={() => navigate("/flashcards")}>
-                <FontAwesomeIcon icon={faArrowLeft} style={{ marginRight: 6 }} />
-                All Decks
+            <div className="st-row">
+              <button type="button" className="st-btn" onClick={() => navigate("/flashcards")}>
+                <FontAwesomeIcon icon={faArrowLeft} /> All decks
               </button>
-              <button className="db-btn db-btn-primary" onClick={() => navigate(`/flashcards/study/${id}`)}>
-                <FontAwesomeIcon icon={faBook} style={{ marginRight: 6 }} />
-                Study Deck
+              <button type="button" className="st-btn is-primary" onClick={() => navigate(`/flashcards/study/${id}`)}>
+                <FontAwesomeIcon icon={faBook} /> Study
               </button>
-              <button className="db-btn db-btn-danger" onClick={deleteDeck}>
-                <FontAwesomeIcon icon={faTrash} style={{ marginRight: 6 }} />
-                Delete
+              <button type="button" className="st-btn is-danger" onClick={deleteDeck} aria-label="Delete deck">
+                <FontAwesomeIcon icon={faTrash} />
               </button>
             </div>
-          </div>
+          </header>
 
-          {loading && <div className="db-empty"><p>Loading cards…</p></div>}
-          {!loading && error && <div className="db-alert db-alert-error">{error}</div>}
-          {!loading && !cards.length && !error && (
-            <div className="db-empty">
-              <p>No cards in this deck.</p>
-            </div>
-          )}
+          {loading && <p className="st-muted">Loading cards…</p>}
+          {!loading && error && <div className="st-alert" role="alert">{error}</div>}
+          {!loading && !cards.length && !error && <p className="st-muted">No cards in this deck.</p>}
 
-          <section className="fc-grid deck-detail-grid">
-            {cards.map((card) => (
-            <article key={card.id} className="fc-panel fc-qa">
+          {cards.map((card, idx) => (
+            <article key={card.id} className="st-card">
               {editingId === card.id ? (
                 <>
-                  <div className="fc-edit-form">
-                    <label>
-                      <strong>Question:</strong>
-                      <textarea
-                        value={editQuestion}
-                        onChange={(e) => setEditQuestion(e.target.value)}
-                        rows={3}
-                      />
-                    </label>
-                    <label>
-                      <strong>Answer:</strong>
-                      <textarea
-                        value={editAnswer}
-                        onChange={(e) => setEditAnswer(e.target.value)}
-                        rows={4}
-                      />
-                    </label>
-                  </div>
-                  <div className="fc-actions">
-                    <button className="fc-primary" onClick={() => saveEdit(card.id)}>Save</button>
-                    <button className="fc-secondary" onClick={cancelEdit}>Cancel</button>
+                  <label className="st-field">
+                    <span>Question</span>
+                    <textarea className="st-input" value={editQuestion} onChange={(e) => setEditQuestion(e.target.value)} />
+                  </label>
+                  <label className="st-field">
+                    <span>Answer</span>
+                    <textarea className="st-input" value={editAnswer} onChange={(e) => setEditAnswer(e.target.value)} />
+                  </label>
+                  <div className="st-row">
+                    <button type="button" className="st-btn is-primary" onClick={() => saveEdit(card.id)}>Save</button>
+                    <button type="button" className="st-btn" onClick={cancelEdit}>Cancel</button>
                   </div>
                 </>
               ) : (
                 <>
-                  <div className="fc-rich-card-block">
-                    <div className="fc-rich-card-label">Question</div>
-                    <RichTextRenderer text={card.question} className="fc-rich-text" />
-                  </div>
-                  <div className="fc-rich-card-block">
-                    <div className="fc-rich-card-label">Answer</div>
-                    <RichTextRenderer text={card.answer} className="fc-rich-text" />
-                  </div>
-                  <div className="fc-actions">
-                    <button
-                      className="fc-secondary"
-                      onClick={() => explainCard(card)}
-                      disabled={explainingId === card.id}
-                    >
-                      {explainingId === card.id ? "Explaining..." : "Explain"}
-                    </button>
-                    <button
-                      className="fc-secondary"
-                      onClick={() => startEdit(card)}
-                    >
-                      Edit
-                    </button>
-                    <button
-                      className="fc-danger"
-                      onClick={() => deleteCard(card.id)}
-                      disabled={deletingId === card.id}
-                    >
-                      {deletingId === card.id ? "Deleting..." : "Delete"}
-                    </button>
-                  </div>
-                  {explanations[card.id] && (
-                    <div className="fc-explain-box">
-                      <strong>Explanation</strong>
-                      <div className="fc-rich-card-block">
-                        <RichTextRenderer text={explanations[card.id]} className="fc-rich-text" />
-                      </div>
-                    </div>
+                  <div className="st-side st-question"><h3>Question {idx + 1}</h3><RichTextRenderer text={card.question} /></div>
+                  {revealed[card.id] && (
+                    <>
+                      <div className="st-side"><h3>Answer</h3><RichTextRenderer text={card.answer} /></div>
+                      {explanations[card.id] && (
+                        <div className="st-side"><h3>Explanation</h3><RichTextRenderer text={explanations[card.id]} /></div>
+                      )}
+                    </>
                   )}
+                  <div className="st-row">
+                    <button type="button" className="st-btn" aria-expanded={!!revealed[card.id]}
+                      onClick={() => setRevealed((prev) => ({ ...prev, [card.id]: !prev[card.id] }))}>
+                      {revealed[card.id] ? "Hide answer" : "Show answer"}
+                    </button>
+                    {revealed[card.id] && (
+                      <button type="button" className="st-btn" onClick={() => explainCard(card)}
+                        disabled={explainingId === card.id}>
+                        {explainingId === card.id ? "Explaining…" : "Explain"}
+                      </button>
+                    )}
+                    <button type="button" className="st-btn" onClick={() => startEdit(card)}>Edit</button>
+                    <button type="button" className="st-btn is-danger" onClick={() => deleteCard(card.id)}
+                      disabled={deletingId === card.id}>
+                      {deletingId === card.id ? "Deleting…" : "Delete"}
+                    </button>
+                  </div>
                 </>
               )}
             </article>
           ))}
-          </section>
-
         </div>
       </main>
     </AppShell>
