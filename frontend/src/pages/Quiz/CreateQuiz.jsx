@@ -3,23 +3,9 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import AppShell from '../../components/AppShell/AppShell';
 import { useAuth } from '../../context/AuthContext';
 import djangoApi, { AI_REQUEST } from '../../services/api';
-import './CreateQuiz.css';
+import { DropZone, Segmented, Working } from '../../components/StudyUI';
 import '../Dashboards/Dashboard.css';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import {
-    faKeyboard,
-    faCloudUploadAlt,
-    faListUl,
-    faPen,
-    faClock,
-    faChartLine,
-    faSpinner,
-    faExclamationCircle,
-    faInfoCircle,
-    faFilePdf,
-    faLink,
-    faPlay,
-} from '@fortawesome/free-solid-svg-icons';
+import { faCloudUploadAlt, faKeyboard, faPlay } from '@fortawesome/free-solid-svg-icons';
 
 // Matches MAX_STUDY_CHARS in the backend's quiz service.
 const QUIZ_STUDY_CHARS = 16000;
@@ -123,8 +109,7 @@ const CreateQuiz = () => {
         }
     };
 
-    const handleFileChange = async (e) => {
-        const file = e.target.files[0];
+    const handleFileChange = async (file) => {
         if (!file) return;
 
         const fileName = file.name;
@@ -221,254 +206,131 @@ const CreateQuiz = () => {
 
     return (
         <AppShell>
-            {isProcessing && (
-                <div className="cq-processing-overlay" role="status" aria-live="polite">
-                    <div className="cq-processing-card">
-                        <div className="cq-processing-spinner" aria-hidden="true" />
-                        <p>{processingMessage}</p>
-                    </div>
-                </div>
-            )}
+            {isProcessing && <Working message={processingMessage} />}
             <main className="db-main">
-              <div className="db-tab">
-                <div className="db-page-header">
-                    <div>
-                        <h1>Quiz Mode</h1>
-                        <p>Upload your study material, enter a YouTube video link, or paste text to create customised quiz questions with AI.</p>
-                    </div>
-                </div>
-
-                <div className="quiz-card-container">
-                    {/* Banner when pre-filled from a material */}
-                    {prefill.sourceTitle && (
-                        <div className="file-name-display success" style={{ marginBottom: 20, display: 'flex', alignItems: 'center', gap: 10 }}>
-                            <FontAwesomeIcon icon={faFilePdf} style={{ color: '#e53e3e' }} />
-                            Content loaded from: <strong>{prefill.sourceTitle}</strong>
+                <div className="st-col">
+                    <header className="st-head">
+                        <div>
+                            <h1>Create a quiz</h1>
+                            <p>From a file, a YouTube video or your own notes.</p>
                         </div>
-                    )}
+                    </header>
 
-                    <form onSubmit={handleSubmit}>
+                    <form onSubmit={handleSubmit} noValidate>
+                        <section className="st-card">
+                            <h2>Study material</h2>
+                            <Segmented label="Material source" value={activeTab} onChange={setActiveTab} options={[
+                                ['fileContent', 'File', faCloudUploadAlt],
+                                ['youtubeContent', 'YouTube', faPlay],
+                                ['textContent', 'Text', faKeyboard],
+                            ]} />
 
-                        {/* Subject */}
-                        <div className="subject-section">
-                            <label className="subject-label">
-                                <span>Subject / Topic</span>
-                            </label>
-                            <select
-                                className="subject-select"
-                                value={subject}
-                                onChange={handleSubjectChange}
-                            >
-                                <option value="" disabled>Select a subject or topic</option>
-                                <option value="Mathematics">Mathematics</option>
-                                <option value="Computer Science">Computer Science</option>
-                                <option value="Engineering">Engineering</option>
-                                <option value="Biology">Biology</option>
-                                <option value="Chemistry">Chemistry</option>
-                                <option value="Physics">Physics</option>
-                                <option value="English">English</option>
-                                <option value="History">History</option>
-                                <option value="Geography">Geography</option>
-                                <option value="Economics">Economics</option>
-                                <option value="Other">Other (type your own)</option>
-                            </select>
-
-                            {isOtherSelected && (
-                                <div className="custom-subject-container" style={{ marginTop: '12px' }}>
-                                    <input
-                                        type="text"
-                                        className="subject-input"
-                                        placeholder="Type subject/topic (e.g. Quantum Mechanics)"
-                                        value={customSubject}
-                                        onChange={e => setCustomSubject(e.target.value)}
-                                        autoFocus
-                                    />
+                            {activeTab === 'fileContent' && (
+                                <div>
+                                    <DropZone inputRef={fileInputRef} accept=".pdf,.docx,.ppt,.pptx,.txt"
+                                        onFile={handleFileChange} busy={isExtracting}
+                                        fileName={fileNameDisplay} hint="PDF, DOCX, PPT, PPTX or TXT" />
                                 </div>
                             )}
 
-                            <div className="subject-hint">
-                                <FontAwesomeIcon icon={faInfoCircle} /> Select your subject or enter a custom one.
-                            </div>
-                        </div>
-
-                        {/* Tabs */}
-                        <div className="tab-group">
-                            <button
-                                type="button"
-                                className={`tab${activeTab === 'fileContent' ? ' active' : ''}`}
-                                onClick={() => setActiveTab('fileContent')}
-                            >
-                                <FontAwesomeIcon icon={faCloudUploadAlt} /> File
-                            </button>
-                            <button
-                                type="button"
-                                className={`tab${activeTab === 'youtubeContent' ? ' active' : ''}`}
-                                onClick={() => setActiveTab('youtubeContent')}
-                            >
-                                <FontAwesomeIcon icon={faPlay} /> YouTube
-                            </button>
-                            <button
-                                type="button"
-                                className={`tab${activeTab === 'textContent' ? ' active' : ''}`}
-                                onClick={() => setActiveTab('textContent')}
-                            >
-                                <FontAwesomeIcon icon={faKeyboard} /> Text
-                            </button>
-                        </div>
-
-                        {activeTab === 'fileContent' && (
-                            <div className="tab-content active slide-in">
-                                <div
-                                    className="upload-zone"
-                                    onDragOver={e => { e.preventDefault(); e.currentTarget.style.borderColor = '#2563eb'; }}
-                                    onDragLeave={e => { e.preventDefault(); e.currentTarget.style.borderColor = '#1d4ed8'; }}
-                                    onDrop={e => {
-                                        e.preventDefault();
-                                        handleFileChange({ target: { files: e.dataTransfer.files } });
-                                    }}
-                                >
-                                    <div className="upload-icon"><FontAwesomeIcon icon={faCloudUploadAlt} /></div>
-                                    <div className="upload-text">Upload your study materials</div>
-                                    <div className="upload-description">PDF, DOCX, PPT, PPTX, or TXT</div>
-                                    <input
-                                        type="file"
-                                        ref={fileInputRef}
-                                        onChange={handleFileChange}
-                                        className="hidden-file-input"
-                                        accept=".pdf,.docx,.ppt,.pptx,.txt"
-                                        id="slideFile"
-                                    />
-                                    <label htmlFor="slideFile" className="select-file-button">
-                                        {isExtracting ? 'Extracting...' : 'Select file'}
-                                    </label>
-                                    <span className="file-name-display">{fileNameDisplay}</span>
+                            {activeTab === 'textContent' && (
+                                <div>
+                                    <textarea className="st-input is-tall" aria-label="Study text"
+                                        placeholder="Paste your notes here…" value={studyText}
+                                        onChange={e => setStudyText(e.target.value)} />
+                                    <div className="st-muted">{studyText.length.toLocaleString()} / 50,000 characters</div>
                                 </div>
-                            </div>
-                        )}
+                            )}
 
-                        {activeTab === 'textContent' && (
-                            <div className="tab-content active slide-in">
-                                <textarea
-                                    placeholder="Paste your study materials here..."
-                                    value={studyText}
-                                    onChange={e => setStudyText(e.target.value)}
-                                />
-                                <div className="character-count">
-                                    <span>{studyText.length}</span> / 50000 characters
-                                </div>
-                            </div>
-                        )}
-
-                        {activeTab === 'youtubeContent' && (
-                            <div className="tab-content active slide-in">
-                                <div className="yt-input-row">
-                                    <FontAwesomeIcon icon={faLink} className="yt-link-icon" />
-                                    <input
-                                        type="url"
-                                        className="yt-url-input"
-                                        placeholder="https://www.youtube.com/watch?v=..."
-                                        value={youtubeUrl}
-                                        onChange={e => { setYoutubeUrl(e.target.value); setYoutubeLoaded(null); }}
-                                        onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), handleYoutubeLoad())}
-                                        disabled={isExtracting}
-                                    />
-                                    <button
-                                        type="button"
-                                        className="yt-load-btn"
-                                        onClick={handleYoutubeLoad}
-                                        disabled={isExtracting || !youtubeUrl.trim()}
-                                    >
-                                        {isExtracting
-                                            ? <><FontAwesomeIcon icon={faSpinner} spin /> Loading…</>
-                                            : 'Load Transcript'}
-                                    </button>
-                                </div>
-                                {youtubeLoaded && (
-                                    <div className="yt-preview">
-                                        <div className="yt-embed-wrapper">
-                                            <iframe
-                                                className="yt-embed"
-                                                src={`https://www.youtube.com/embed/${youtubeLoaded.video_id}`}
-                                                title={youtubeLoaded.title}
-                                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                                                allowFullScreen
-                                            />
-                                        </div>
-                                        <div className="yt-preview-meta">
-                                            <span className="yt-preview-title">{youtubeLoaded.title}</span>
-                                            <span className="yt-preview-chars">
-                                                {studyText.length.toLocaleString()} chars extracted
-                                            </span>
-                                        </div>
+                            {activeTab === 'youtubeContent' && (
+                                <div>
+                                    <div className="st-row" style={{ flexWrap: 'nowrap' }}>
+                                        <input type="url" className="st-input" aria-label="YouTube link"
+                                            placeholder="https://www.youtube.com/watch?v=…" value={youtubeUrl}
+                                            onChange={e => { setYoutubeUrl(e.target.value); setYoutubeLoaded(null); }}
+                                            onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), handleYoutubeLoad())}
+                                            disabled={isExtracting} />
+                                        <button type="button" className="st-btn" onClick={handleYoutubeLoad}
+                                            disabled={isExtracting || !youtubeUrl.trim()}>
+                                            Load
+                                        </button>
                                     </div>
-                                )}
-                                {!youtubeLoaded && (
-                                    <p className="yt-hint">
-                                        Paste any YouTube URL with captions enabled. The transcript will be extracted and used as study material.
-                                    </p>
-                                )}
-                            </div>
-                        )}
-
-                        {studyChars > QUIZ_STUDY_CHARS && (
-                            <p className="yt-hint">
-                                Your material is long: the quiz is built from the first {QUIZ_STUDY_CHARS.toLocaleString()} of its {studyChars.toLocaleString()} characters.
-                                To cover the rest, paste it as a separate quiz.
-                            </p>
-                        )}
-
-                        {/* Options */}
-                        <div className="options-row">
-                            <div className="option-group">
-                                <span><FontAwesomeIcon icon={faListUl} /> MCQ Questions</span>
-                                <input type="number" value={numMcq} onChange={e => setNumMcq(e.target.value)} min="0" max="30" className="number-input" />
-                            </div>
-                            <div className="option-group">
-                                <span><FontAwesomeIcon icon={faPen} /> Short Answer</span>
-                                <input type="number" value={numShort} onChange={e => setNumShort(e.target.value)} min="0" max="10" className="number-input" />
-                            </div>
-                            <div className="option-group">
-                                <span><FontAwesomeIcon icon={faClock} /> Quiz Time (min)</span>
-                                <input type="number" value={quizTime} onChange={e => setQuizTime(Math.max(1, parseInt(e.target.value, 10) || 10))} min="1" max="120" className="number-input" />
-                            </div>
-                            <div className="option-group">
-                                <span><FontAwesomeIcon icon={faChartLine} /> Difficulty</span>
-                                <select id="difficultySelect" value={difficulty} onChange={e => setDifficulty(e.target.value)}>
-                                    <option value="random">Random</option>
-                                    <option value="easy">Easy</option>
-                                    <option value="medium">Medium</option>
-                                    <option value="hard">Hard</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div className="actions-row">
-                            <button type="submit" className="main-btn" disabled={isGenerating || isExtracting}>
-                                {isGenerating
-                                    ? <><FontAwesomeIcon icon={faSpinner} spin /> Generating…</>
-                                    : 'Generate Questions'}
-                            </button>
-                            <button type="button" className="clear-btn" onClick={handleClear}>Clear</button>
-                        </div>
-                    </form>
-
-                    {errorMessages.length > 0 && (
-                        <div className="messages-container">
-                            {errorMessages.map((msg, i) => (
-                                <div key={i} className="api-error-message">
-                                    <FontAwesomeIcon icon={faExclamationCircle} /> {msg}
+                                    {youtubeLoaded ? (
+                                        <div className="st-field">
+                                            <iframe className="st-video" title={youtubeLoaded.title}
+                                                src={`https://www.youtube.com/embed/${youtubeLoaded.video_id}`}
+                                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                                allowFullScreen />
+                                            <span>{youtubeLoaded.title}</span>
+                                        </div>
+                                    ) : (
+                                        <p className="st-muted">Use a video with captions. Its transcript becomes the study material.</p>
+                                    )}
                                 </div>
-                            ))}
-                        </div>
-                    )}
+                            )}
+
+                            {studyChars > QUIZ_STUDY_CHARS && (
+                                <p className="st-alert is-info">
+                                    Your material is long: the quiz is built from the first {QUIZ_STUDY_CHARS.toLocaleString()} of its {studyChars.toLocaleString()} characters.
+                                    To cover the rest, paste it as a separate quiz.
+                                </p>
+                            )}
+                        </section>
+
+                        <section className="st-card">
+                            <h2>Your quiz</h2>
+                            <label className="st-field">
+                                <span>Subject</span>
+                                <select className="st-input" value={subject} onChange={handleSubjectChange}>
+                                    <option value="" disabled>Select a subject</option>
+                                    {['Mathematics', 'Computer Science', 'Engineering', 'Biology', 'Chemistry',
+                                        'Physics', 'English', 'History', 'Geography', 'Economics']
+                                        .map((name) => <option key={name} value={name}>{name}</option>)}
+                                    <option value="Other">Other (type your own)</option>
+                                </select>
+                            </label>
+                            {isOtherSelected && (
+                                <input type="text" className="st-input" style={{ marginTop: 10 }} autoFocus
+                                    aria-label="Your subject" placeholder="e.g. Quantum mechanics"
+                                    value={customSubject} onChange={e => setCustomSubject(e.target.value)} />
+                            )}
+
+                            <div className="st-grid" style={{ marginTop: 18 }}>
+                                <label className="st-field">
+                                    <span>Multiple choice</span>
+                                    <input type="number" className="st-input" value={numMcq} min="0" max="30"
+                                        onChange={e => setNumMcq(e.target.value)} />
+                                </label>
+                                <label className="st-field">
+                                    <span>Short answer</span>
+                                    <input type="number" className="st-input" value={numShort} min="0" max="10"
+                                        onChange={e => setNumShort(e.target.value)} />
+                                </label>
+                                <label className="st-field">
+                                    <span>Minutes</span>
+                                    <input type="number" className="st-input" value={quizTime} min="1" max="120"
+                                        onChange={e => setQuizTime(Math.max(1, parseInt(e.target.value, 10) || 10))} />
+                                </label>
+                            </div>
+
+                            <div className="st-field">
+                                <span>Difficulty</span>
+                                <Segmented label="Difficulty" value={difficulty} onChange={setDifficulty} options={[
+                                    ['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard'], ['random', 'Random'],
+                                ]} />
+                            </div>
+                        </section>
+
+                        {errorMessages.map((msg) => <div key={msg} className="st-alert" role="alert">{msg}</div>)}
+
+                        <button type="submit" className="st-btn is-primary is-big" disabled={isProcessing}>
+                            Generate quiz
+                        </button>
+                        <button type="button" className="st-link" onClick={handleClear}>Clear everything</button>
+                    </form>
                 </div>
-              </div>
             </main>
-            {toast.visible && (
-                <div className={`toast ${toast.type}`} style={{ display: 'block' }}>
-                    {toast.message}
-                </div>
-            )}
+            {toast.visible && <div className={`st-toast ${toast.type}`} role="status">{toast.message}</div>}
         </AppShell>
     );
 };
