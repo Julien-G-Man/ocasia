@@ -4,6 +4,7 @@ import Footer from "../../components/Footer";
 import { useAuth } from "../../context/AuthContext";
 import { initiateDonation } from "../../services/payments";
 import { getApiErrorMessage } from "../../services/api";
+import "../Home/Home.css";
 import "./Donate.css";
 
 const AMOUNT_TILES = [
@@ -54,41 +55,25 @@ const Donate = () => {
     <div className="site-wrapper">
       <Navbar user={user} />
       <main className="donate-page">
+        <div className="container">
+          <div className="donate-card">
 
-        <div className="donate-split">
-
-          {/* ── Left — image panel ── */}
-          <div className="donate-left">
-            <img
-              src="/assets/highfive-with-teacher.jpg"
-              alt="Student high-fiving a teacher"
-              className="donate-left-img"
-            />
-            <div className="donate-left-overlay">
-              <div className="donate-left-body">
-                <p className="donate-eyebrow">YOUR IMPACT</p>
-                <h2 className="donate-left-heading">
-                  Every contribution keeps this free for every student.
-                </h2>
-                <ul className="donate-impact-list">
-                  <li>Keeps the platform free for students</li>
-                  <li>Funds new AI features that actually help</li>
-                  <li>Supports ongoing development & hosting</li>
-                </ul>
-              </div>
-            </div>
-          </div>
-
-          {/* ── Right — form panel ── */}
-          <div className="donate-right">
-            <div className="donate-right-inner">
-              <p className="donate-eyebrow">SUPPORT OCASIA</p>
-              <h1 className="donate-title">
-                Every <span className="brand-highlight-text">GHS</span> counts.
+            <div className="donate-intro">
+              <h1 className="boxed-title">
+                <span>Every cedi</span>
+                <span>counts</span>
               </h1>
-              <p className="donate-subtitle">
-                One-time. Any amount. No account required.
-              </p>
+              <p>Every contribution keeps Ocasia free for every student.</p>
+              <ul className="donate-impact-list">
+                <li>Keeps the platform free for students</li>
+                <li>Funds new study features that actually help</li>
+                <li>Supports ongoing development &amp; hosting</li>
+              </ul>
+            </div>
+
+            <div className="donate-shell">
+              <h2 className="donate-title">Choose an amount</h2>
+              <p className="donate-subtitle">One-time. Any amount from GHS 5. No account required.</p>
 
               <form onSubmit={handleSubmit} className="donate-form">
 
@@ -98,6 +83,7 @@ const Donate = () => {
                       key={value}
                       type="button"
                       className={`donate-tile ${parseFloat(amount) === value ? "active" : ""}`}
+                      aria-pressed={parseFloat(amount) === value}
                       onClick={() => handleTile(value)}
                     >
                       <span className="tile-amount">GHS {value}</span>
@@ -114,6 +100,7 @@ const Donate = () => {
                   <span className="donate-currency">GHS</span>
                   <input
                     type="number"
+                    aria-label="Custom amount in GHS"
                     min="5"
                     step="1"
                     placeholder="0.00"
@@ -127,6 +114,7 @@ const Donate = () => {
                   <input
                     className="donate-email-input"
                     type="email"
+                    aria-label="Your email address"
                     placeholder="Your email address"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
@@ -141,19 +129,16 @@ const Donate = () => {
                   className="donate-btn"
                   disabled={loading}
                 >
-                  {loading ? "Redirecting to payment…" : "Donate Now →"}
+                  {loading ? "Redirecting to payment…" : "Donate now"}
                 </button>
 
               </form>
 
-              <p className="donate-secure">
-                🔒 Secured by Paystack · We never store card details
-              </p>
+              <p className="donate-secure">Secured by Paystack. We never store card details.</p>
             </div>
+
           </div>
-
         </div>
-
       </main>
       <Footer />
     </div>
