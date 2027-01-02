@@ -19,9 +19,8 @@ from apps.quiz.models import QuizSession
 from apps.tutor.models import TutorMessage, TutorSession
 
 from ..helpers import _admin_activity_actor, _cost_from_tokens, _safe_char_sum, _tokens_from_chars
-from ..models import AIResponseLatency, AnonymousUsageEvent, ContactMessage, DeletedUser, QuizExperienceRating
-from ..settings_model import SystemSettings
-from ..settings_serializers import SystemSettingsSerializer
+from ..models import AIResponseLatency, AnonymousUsageEvent, ContactMessage, DeletedUser, QuizExperienceRating, SystemSettings
+from ..serializers import SystemSettingsSerializer
 from ..user_archive import RestoreError, archive_and_delete, restore
 
 logger = logging.getLogger(__name__)
