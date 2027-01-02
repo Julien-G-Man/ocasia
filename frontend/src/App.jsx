@@ -42,6 +42,7 @@ import MaterialUpload from "./pages/Materials/MaterialUpload";
 import NotFound from "./pages/NotFound/NotFound";
 import MaintenanceNotice from "./components/MaintenanceNotice/MaintenanceNotice";
 import Donate from "./pages/Donate/Donate";
+import Contact from "./pages/Contact/Contact";
 import PrivacyPolicy from "./pages/Legal/PrivacyPolicy";
 import TermsOfService from "./pages/Legal/TermsOfService";
 import DonateThankyou from "./pages/Donate/DonateThankyou";
@@ -153,6 +154,7 @@ function App() {
             <Route path="/flashcards/study/:id" element={<ProtectedRoute><FlashcardStudy /></ProtectedRoute>} />
             <Route path="/flashcard" element={<Navigate to="/flashcards" replace />} />
 
+            <Route path="/contact" element={<Contact />} />
             <Route path="/donate" element={<Donate />} />
             <Route path="/donate/thank-you" element={<DonateThankyou />} />
 
