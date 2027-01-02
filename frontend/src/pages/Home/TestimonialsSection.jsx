@@ -1,94 +1,78 @@
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
+// Add `photo: "/assets/<file>"` to show that student's picture instead of their initials.
 const TESTIMONIALS = [
   {
     quote:
       "Ocasia helped me turn my lecture slides into practice quizzes in seconds. It's an amazing tool!",
     name: "Christopher N",
     title: "Student @ KNUST",
-    initials: "CN",
-    image: null,
   },
   {
     quote:
       "We did a Clash before our midterms and it got so competitive — people were trash talking in the group chat over quiz scores. Best study session we've ever had.",
     name: "Kwame A",
     title: "Computer Science Student @ KNUST",
-    initials: "KA",
-    image: null,
   },
   {
     quote:
       "A platform that encourages competitive learning while supporting continuous improvement. I really enjoyed Clash with my friends.",
     name: "Jude Fiadzawoo",
     title: "Computer Science @ KNUST",
-    initials: "JF",
-    image: null,
   },
 ];
 
-export default function TestimonialsSection({ visible }) {
-  const [currentIndex, setCurrentIndex] = useState(0);
+const initials = (name) => name.split(" ").map((part) => part[0]).join("");
+
+export default function TestimonialsSection() {
+  const track = useRef(null);
+  const [edge, setEdge] = useState({ start: true, end: false });
+
+  const measure = () => {
+    const { scrollLeft, scrollWidth, clientWidth } = track.current;
+    setEdge({ start: scrollLeft < 4, end: scrollLeft + clientWidth > scrollWidth - 4 });
+  };
 
   useEffect(() => {
-    if (!visible) return;
-    const timer = setInterval(() => {
-      setCurrentIndex((prev) => (prev + 1) % TESTIMONIALS.length);
-    }, 5000);
-    return () => clearInterval(timer);
-  }, [visible]);
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, []);
 
-  const t = TESTIMONIALS[currentIndex];
+  const move = (direction) => {
+    const card = track.current.firstElementChild;
+    track.current.scrollBy({ left: direction * (card.offsetWidth + 16), behavior: "smooth" });
+  };
 
   return (
-    <section id="testimonials" className="testimonials-section">
-      <div className="container">
-        <div className="section-header section-header--left reveal reveal-up">
-          <p className="section-label">TESTIMONIALS</p>
-          <h2>
-            What Our Users{" "}
-            <span className="brand-highlight-text">Have To Say</span>
-          </h2>
+    <section id="testimonials" className="home-section home-section--deep">
+      <h2 className="testimonials-title" data-reveal>In students' words</h2>
+
+      <div className="testimonials-window" data-more={edge.end ? undefined : ""} data-reveal>
+        <div ref={track} className="testimonials-track" onScroll={measure}>
+          {TESTIMONIALS.map(({ quote, name, title, photo }) => (
+            <figure key={name} className="testimonial">
+              <span className="testimonial-mark" aria-hidden="true">“</span>
+              <blockquote>{quote}</blockquote>
+              <figcaption>
+                {photo ? (
+                  <img className="testimonial-face" src={photo} alt="" loading="lazy" />
+                ) : (
+                  <span className="testimonial-face" aria-hidden="true">{initials(name)}</span>
+                )}
+                <div>
+                  <strong>{name}</strong>
+                  <span>{title}</span>
+                </div>
+              </figcaption>
+            </figure>
+          ))}
         </div>
-        {visible && (
-          <div className="testimonials-carousel anim-left anim-d1">
-            <div className="testimonial-wrapper">
-              <div className="testimonial-card">
-                <div className="avatar-decor" aria-hidden="true"></div>
-                <div className="author-avatar author-avatar--overlap">
-                  {t.image ? (
-                    <img src={t.image} alt={t.name} />
-                  ) : (
-                    <span>{t.initials}</span>
-                  )}
-                </div>
+      </div>
 
-                <blockquote className="testimonial-quote">
-                  &ldquo;{t.quote}&rdquo;
-                </blockquote>
-
-                <div className="testimonial-author no-avatar-inline">
-                  <div className="author-info">
-                    <p className="author-name">{t.name}</p>
-                    <p className="author-title">{t.title}</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="testimonials-dots">
-              {TESTIMONIALS.map((_, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  className={`testimonials-dot${i === currentIndex ? " active" : ""}`}
-                  onClick={() => setCurrentIndex(i)}
-                  aria-label={`Show testimonial ${i + 1}`}
-                />
-              ))}
-            </div>
-          </div>
-        )}
+      <div className="testimonials-arrows">
+        <button type="button" aria-label="Previous testimonial" disabled={edge.start} onClick={() => move(-1)}>←</button>
+        <button type="button" aria-label="Next testimonial" disabled={edge.end} onClick={() => move(1)}>→</button>
       </div>
     </section>
   );

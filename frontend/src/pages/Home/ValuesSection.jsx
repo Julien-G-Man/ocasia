@@ -1,49 +1,40 @@
 import React from "react";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faBolt, faComments, faGraduationCap, faShareNodes } from "@fortawesome/free-solid-svg-icons";
 
-const VALUES = [
-  {
-    num: "01",
-    title: "Growth",
-    desc: "Not just passing — genuinely improving. Every session is a step forward.",
-  },
-  {
-    num: "02",
-    title: "Deep Roots",
-    desc: "Strong knowledge foundations built through active recall, not surface-level cramming.",
-  },
-  {
-    num: "03",
-    title: "Community",
-    desc: "Clash battles and a shared materials library make learning a team sport.",
-  },
-  {
-    num: "04",
-    title: "Resilience",
-    desc: "Tools that help you push through the hard topics and come out stronger.",
-  },
+const TOGETHER = [
+  { icon: faBolt, title: "Take up a challenge", desc: "A friend sends you their score. Sit the same questions and see who understood it better." },
+  { icon: faShareNodes, title: "Pass it on", desc: "Share a quiz, a deck or a paper that has already been sat, so someone else can learn from it." },
+  { icon: faGraduationCap, title: "Find your course", desc: "Practise with what students on your course share. If it isn't listed yet, add it." },
+  { icon: faComments, title: "Correct each other", desc: "Spot a wrong answer? Suggest a better one and explain why. Explaining it is learning it." },
 ];
 
-export default function ValuesSection({ visible }) {
+export default function ValuesSection() {
   return (
-    <section id="values" className="values-section">
-      <div className="container">
-        <div className="section-header section-header--center reveal reveal-up">
-          <p className="section-label">WHAT WE STAND FOR</p>
-          <h2>
-            Built on <span className="brand-highlight-text">Purpose</span>
+    <section id="values" className="home-section home-section--white">
+      <div className="container values-split">
+        <div className="values-aside">
+          <h2 className="boxed-title boxed-title--on-light">
+            <span>Nobody gets</span>
+            <span>ready alone</span>
           </h2>
-        </div>
-        {visible && (
-          <div className="values-grid">
-            {VALUES.map(({ num, title, desc }, i) => (
-              <div key={num} className={`value-card anim-up anim-d${i + 1}`}>
-                <span className="value-num">{num}</span>
-                <h4 className="value-title">{title}</h4>
-                <p className="value-desc">{desc}</p>
-              </div>
-            ))}
+          <p className="values-lead">
+            The acacia outlasts the drought because its roots go deep. Ours hold each other up.
+          </p>
+          <div className="home-photo">
+            <img src="/assets/discussion.jpg" alt="" loading="lazy" />
           </div>
-        )}
+        </div>
+        <div className="values-grid" data-reveal>
+          {TOGETHER.map(({ icon, title, desc }) => (
+            <article key={title} className="value">
+              <span className="value-icon"><FontAwesomeIcon icon={icon} /></span>
+              <h3>{title}</h3>
+              <p>{desc}</p>
+              <FontAwesomeIcon icon={icon} className="value-watermark" />
+            </article>
+          ))}
+        </div>
       </div>
     </section>
   );

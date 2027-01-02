@@ -4,6 +4,20 @@ import { Link } from "react-router-dom";
 import djangoApi from "../services/api";
 import "../App.css";
 
+const COLUMNS = [
+  ["Study", [["Quiz", "/quiz/create"], ["Socrates", "/ai-tutor"], ["Flashcards", "/flashcards"]]],
+  ["Together", [["Clash", "/clash"], ["Shared library", "/materials/community"]]],
+  ["Ocasia", [["Home", "/"], ["Contact", "/contact"], ["Donate", "/donate"]]],
+  ["Legal", [["Privacy Policy", "/privacy-policy"], ["Terms of Service", "/terms-of-service"], ["Cookie Policy", "/privacy-policy#cookies"]]],
+];
+
+const SOCIALS = [
+  ["Instagram", "https://www.instagram.com/ocasia.app", "instagram"],
+  ["LinkedIn", "https://www.linkedin.com/company/ocasia-app", "linkedin"],
+  ["Facebook", "https://www.facebook.com/people/LamlaAI/61578006032583/", "facebook"],
+  ["X/Twitter", "https://x.com/lamla.ai", "twitter"],
+];
+
 const Footer = () => {
   const [newsletterStatus, setNewsletterStatus] = useState("");
   const [isSubscribing, setIsSubscribing] = useState(false);
@@ -31,67 +45,52 @@ const Footer = () => {
 
   return (
     <footer className="main-footer">
-      <div className="container footer-grid">
-        <div className="footer-col footer-about">
-          <h3>Contact Us</h3>
-          <ul>
-            <li>
-              <a href="mailto:lamlaaiteam@gmail.com"><i className="fas fa-envelope"></i> lamlaaiteam@gmail.com</a>
-            </li>
-            <li>
-              <a href="tel:+233509341251"><i className="fas fa-phone"></i> +233 50 934 1251</a>
-            </li>
-          </ul>
-        </div>
-        <div className="footer-col">
-          <h3>Quick Links</h3>
-          <ul>
-            <li><Link to="/">Home</Link></li>
-            <li><Link to="/ai-tutor">AI Tutor</Link></li>
-            <li><Link to="/quiz/create">Quiz</Link></li>
-            <li><Link to="/flashcards">Flashcards</Link></li>
-            <li><Link to="/clash">Clash</Link></li>
-            <li><Link to="/#exam-analyzer">Exam Analyzer</Link></li>
-            <li><Link to="/donate">Donate</Link></li>
-          </ul>
-        </div>
-        <div className="footer-col footer-form-col">
-          <h3>Newsletter</h3>
-          <p className="footer-newsletter-text">Get product updates, study tips, and feature announcements.</p>
-          <form className="footer-newsletter-bar" onSubmit={handleNewsletterSubmit}>
-            <input type="email" name="newsletter_email" placeholder="Enter your email address" required />
-            <button type="submit" disabled={isSubscribing}>
-              {isSubscribing ? "Subscribing..." : "Subscribe"}
-            </button>
-          </form>
-          {newsletterStatus && <p className="footer-form-status">{newsletterStatus}</p>}
-        </div>
-
-        <div className="footer-col">
-          <h3>Connect With Us</h3>
-          <div className="social-icons">
-            <a href="https://www.instagram.com/ocasia.app" className="social-icon" aria-label="Instagram">
-              <img src="https://staticassets.netlify.app/public/icons/social/instagram.png" alt="Instagram" />
-            </a>
-            <a href="https://www.linkedin.com/company/ocasia-app" className="social-icon" aria-label="LinkedIn">
-              <img src="https://staticassets.netlify.app/public/icons/social/linkedin.png" alt="LinkedIn" />
-            </a>
-            <a href="https://www.facebook.com/people/LamlaAI/61578006032583/" className="social-icon" aria-label="Facebook">
-              <img src="https://staticassets.netlify.app/public/icons/social/facebook.png" alt="Facebook" />
-            </a>
-            <a href="https://x.com/lamla.ai" className="social-icon" aria-label="X/Twitter">
-              <img src="https://staticassets.netlify.app/public/icons/social/twitter.png" alt="X/Twitter" />
-            </a>
+      <div className="footer-grid">
+        <div className="footer-side">
+          <div className="footer-col footer-contact">
+            <h3>Contact us</h3>
+            <ul>
+              <li><a href="mailto:lamlaaiteam@gmail.com">lamlaaiteam@gmail.com</a></li>
+              <li><a href="tel:+233509341251">+233 50 934 1251</a></li>
+            </ul>
+          </div>
+          <div className="footer-col footer-form-col">
+            <h3>Newsletter</h3>
+            <p className="footer-newsletter-text">Get product updates, study tips, and feature announcements.</p>
+            <form className="footer-newsletter-bar" onSubmit={handleNewsletterSubmit}>
+              <input type="email" name="newsletter_email" placeholder="Enter your email address" required />
+              <button type="submit" disabled={isSubscribing}>
+                {isSubscribing ? "Subscribing..." : "Subscribe"}
+              </button>
+            </form>
+            {newsletterStatus && <p className="footer-form-status">{newsletterStatus}</p>}
           </div>
         </div>
-      </div>
-      <div className="footer-bottom">
-        <p>&copy; 2026 Ocasia. All rights reserved.</p>
-        <div className="legal-links">
-          <Link to="/privacy-policy">Privacy Policy</Link>
-          <Link to="/terms-of-service">Terms of Service</Link>
-          <Link to="/privacy-policy#cookies">Cookie Policy</Link>
+
+        <div className="social-icons">
+          {SOCIALS.map(([label, href, icon]) => (
+            <a key={label} href={href} className="social-icon" aria-label={label}>
+              <img src={`https://staticassets.netlify.app/public/icons/social/${icon}.png`} alt="" />
+            </a>
+          ))}
         </div>
+
+        <nav className="footer-links" aria-label="Footer">
+          {COLUMNS.map(([heading, links]) => (
+            <div key={heading} className="footer-col">
+              <h3>{heading}</h3>
+              <ul>
+                {links.map(([text, to]) => (
+                  <li key={to}><Link to={to}>{text}</Link></li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </nav>
+      </div>
+
+      <div className="footer-bottom">
+        <p>&copy; {new Date().getFullYear()} Ocasia. Learn it well. Walk in ready.</p>
       </div>
     </footer>
   );

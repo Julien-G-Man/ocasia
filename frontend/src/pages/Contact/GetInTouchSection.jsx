@@ -5,41 +5,15 @@ export default function GetInTouchSection({ onSubmit, contactStatus, contactIsEr
     <section className="home-engagement-section">
       <div className="container">
         <div className="home-engagement-grid">
-          <aside className="home-contact-aside reveal reveal-left">
-            <div>
-              <p className="section-label">GET IN TOUCH</p>
-              <h3>Need help with your studies?</h3>
-              <p>
-                Tell us what you need and the Ocasia team will respond as
-                soon as possible.
-              </p>
-            </div>
-            <div className="home-contact-meta">
-              <div className="home-contact-meta-item">
-                <span className="home-contact-meta-icon">1</span>
-                <div className="home-contact-meta-text">
-                  <h4>Quick response</h4>
-                  <p>We usually reply within one business day.</p>
-                </div>
-              </div>
-              <div className="home-contact-meta-item">
-                <span className="home-contact-meta-icon">2</span>
-                <div className="home-contact-meta-text">
-                  <h4>Study support</h4>
-                  <p>Ask about quizzes, flashcards, and materials.</p>
-                </div>
-              </div>
-              <div className="home-contact-meta-item">
-                <span className="home-contact-meta-icon">3</span>
-                <div className="home-contact-meta-text">
-                  <h4>Simple process</h4>
-                  <p>Use the form and we will take it from there.</p>
-                </div>
-              </div>
-            </div>
-          </aside>
+          <div className="home-contact-intro">
+            <h1 className="boxed-title">
+              <span>Need a hand?</span>
+              <span>Talk to us</span>
+            </h1>
+            <p>Found a bug or want a feature? Send a message and the Ocasia team will reply.</p>
+          </div>
 
-          <form className="home-contact-shell reveal reveal-right reveal-d2" onSubmit={onSubmit}>
+          <form className="home-contact-shell" onSubmit={onSubmit}>
             <div className="home-contact-form">
               <div className="home-contact-field-grid">
                 <label className="home-contact-field">
@@ -57,7 +31,7 @@ export default function GetInTouchSection({ onSubmit, contactStatus, contactIsEr
               </label>
               <label className="home-contact-field">
                 <span className="home-contact-label">Message</span>
-                <textarea name="message" minLength={10} maxLength={5000} rows="6" placeholder="How can we help you?" required />
+                <textarea name="message" minLength={10} maxLength={5000} rows="3" placeholder="How can we help you?" required />
               </label>
               <button type="submit" disabled={isSendingContact}>
                 {isSendingContact ? "Sending..." : "Send Message"}
