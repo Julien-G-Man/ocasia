@@ -325,7 +325,7 @@ class QuizYouTubeExtractViewTests(TestCase):
         force_authenticate(request, user=self.user)
         return QuizYouTubeExtractView.as_view()(request)
 
-    @patch("apps.quiz.views.fetch_youtube_quiz_content", new_callable=AsyncMock)
+    @patch("apps.quiz.views.fetch_youtube_content", new_callable=AsyncMock)
     def test_returns_transcript_payload(self, fetch_content):
         fetch_content.return_value = {
             "text": "transcript",
@@ -345,7 +345,7 @@ class QuizYouTubeExtractViewTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn("url", response.data)
 
-    @patch("apps.quiz.views.fetch_youtube_quiz_content", new_callable=AsyncMock)
+    @patch("apps.quiz.views.fetch_youtube_content", new_callable=AsyncMock)
     def test_value_error_returns_400(self, fetch_content):
         fetch_content.side_effect = ValueError("Captions are disabled.")
 

@@ -7,7 +7,7 @@ from django.test import SimpleTestCase, TestCase
 from apps.quiz.utils.download_helpers import HAS_REPORTLAB, build_download
 from apps.quiz.utils.extract_text import extract_file_text
 from apps.quiz.utils.scoring import format_mcq_answer, score_to_sm2_quality
-from apps.quiz.utils.youtube_api import extract_video_id, fetch_youtube_quiz_content
+from apps.core.shared.youtube import extract_video_id, fetch_youtube_content
 
 
 class FakeUpload:
@@ -179,13 +179,13 @@ class FetchYoutubeQuizContentTests(SimpleTestCase):
         transcript = " ".join(f"word{index}" for index in range(30))
 
         with patch(
-            "apps.quiz.utils.youtube_api._fetch_transcript_sync", return_value=transcript
+            "apps.core.shared.youtube._fetch_transcript_sync", return_value=transcript
         ) as fetch_transcript, patch(
-            "apps.quiz.utils.youtube_api._fetch_video_title",
+            "apps.core.shared.youtube._fetch_video_title",
             new_callable=AsyncMock,
             return_value="My Video",
         ):
-            result = await fetch_youtube_quiz_content("https://youtu.be/dQw4w9WgXcQ")
+            result = await fetch_youtube_content("https://youtu.be/dQw4w9WgXcQ")
 
         self.assertEqual(result["video_id"], "dQw4w9WgXcQ")
         self.assertEqual(result["title"], "My Video")
@@ -196,42 +196,42 @@ class FetchYoutubeQuizContentTests(SimpleTestCase):
         transcript = "x" * 100
 
         with patch(
-            "apps.quiz.utils.youtube_api._fetch_transcript_sync", return_value=transcript
+            "apps.core.shared.youtube._fetch_transcript_sync", return_value=transcript
         ), patch(
-            "apps.quiz.utils.youtube_api._fetch_video_title",
+            "apps.core.shared.youtube._fetch_video_title",
             new_callable=AsyncMock,
             return_value="",
         ):
-            result = await fetch_youtube_quiz_content("https://youtu.be/dQw4w9WgXcQ")
+            result = await fetch_youtube_content("https://youtu.be/dQw4w9WgXcQ")
 
         self.assertEqual(result["title"], "YouTube (dQw4w9WgXcQ)")
 
     async def test_invalid_url_raises_value_error(self):
         with self.assertRaisesMessage(ValueError, "Could not find a YouTube video ID"):
-            await fetch_youtube_quiz_content("https://example.com/")
+            await fetch_youtube_content("https://example.com/")
 
     async def test_short_transcript_raises_value_error(self):
         with patch(
-            "apps.quiz.utils.youtube_api._fetch_transcript_sync", return_value="too short"
+            "apps.core.shared.youtube._fetch_transcript_sync", return_value="too short"
         ), patch(
-            "apps.quiz.utils.youtube_api._fetch_video_title",
+            "apps.core.shared.youtube._fetch_video_title",
             new_callable=AsyncMock,
             return_value="",
         ):
             with self.assertRaisesMessage(ValueError, "too short"):
-                await fetch_youtube_quiz_content("https://youtu.be/dQw4w9WgXcQ")
+                await fetch_youtube_content("https://youtu.be/dQw4w9WgXcQ")
 
     async def test_transcript_failure_is_surfaced(self):
         with patch(
-            "apps.quiz.utils.youtube_api._fetch_transcript_sync",
+            "apps.core.shared.youtube._fetch_transcript_sync",
             side_effect=ValueError("Captions are disabled."),
         ), patch(
-            "apps.quiz.utils.youtube_api._fetch_video_title",
+            "apps.core.shared.youtube._fetch_video_title",
             new_callable=AsyncMock,
             return_value="",
         ):
             with self.assertRaisesMessage(ValueError, "Captions are disabled"):
-                await fetch_youtube_quiz_content("https://youtu.be/dQw4w9WgXcQ")
+                await fetch_youtube_content("https://youtu.be/dQw4w9WgXcQ")
 
 
 class RecordAiLatencyTests(TestCase):

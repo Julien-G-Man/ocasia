@@ -11,6 +11,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.core.ai_engine import APIIntegrationError
+from apps.core.shared.youtube import fetch_youtube_content
 from apps.core.ai_limits import AIGenerateThrottle, QuizSubmitThrottle
 from apps.quiz.services import  (describe_student, generate_quiz, submit_quiz, 
     list_history, get_replay, list_weak_areas, list_due_topics)
@@ -23,7 +24,6 @@ from apps.quiz.serializers import (
 )
 from apps.quiz.utils.download_helpers import build_download
 from apps.quiz.utils.extract_text import extract_file_text
-from apps.quiz.utils.youtube_api import fetch_youtube_quiz_content
 
 logger = logging.getLogger(__name__)
 
@@ -213,7 +213,7 @@ class QuizYouTubeExtractView(APIView):
         serializer.is_valid(raise_exception=True)
 
         try:
-            result = async_to_sync(fetch_youtube_quiz_content)(serializer.validated_data["url"])
+            result = async_to_sync(fetch_youtube_content)(serializer.validated_data["url"])
         except ValueError as exc:
             return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
