@@ -2,33 +2,9 @@ import { useState, useEffect, useRef } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import Navbar from "../../components/Navbar";
 import "./Clash.css";
+import { PlayerAvatar, buildWsUrl } from "./shared";
 
 const DJANGO_API_URL = import.meta.env.VITE_DJANGO_API_URL;
-const DJANGO_ROOT_URL = DJANGO_API_URL.replace(/\/api\/?$/, "");
-
-function PlayerAvatar({ participant, className = "" }) {
-  const [imgFailed, setImgFailed] = useState(false);
-  const name = participant.display_name || participant.username;
-  if (participant.profile_image && !imgFailed) {
-    return (
-      <img
-        src={participant.profile_image}
-        alt={name}
-        className={className}
-        style={{ objectFit: "cover", borderRadius: "50%" }}
-        onError={() => setImgFailed(true)}
-      />
-    );
-  }
-  return <div className={className}>{name[0].toUpperCase()}</div>;
-}
-
-function buildWsUrl(code, token) {
-  const proto = DJANGO_ROOT_URL.startsWith("https") ? "wss" : "ws";
-  const host = DJANGO_ROOT_URL.replace(/^https?:\/\//, "");
-  return `${proto}://${host}/ws/clash/${code}/?token=${token}`;
-}
-
 export default function ClashLobby() {
   const { code } = useParams();
   const navigate = useNavigate();
@@ -238,7 +214,7 @@ export default function ClashLobby() {
           )}
           {participants.map(p => (
             <div key={p.username} className="clash-participant-row">
-              <PlayerAvatar participant={p} className="clash-participant-avatar" />
+              <PlayerAvatar entry={p} className="clash-participant-avatar" />
               <span className="clash-participant-name">
                 {p.display_name || p.username}
                 {p.username === currentUser?.username && (

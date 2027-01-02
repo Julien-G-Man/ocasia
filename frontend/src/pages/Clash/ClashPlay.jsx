@@ -2,24 +2,9 @@ import { useState, useEffect, useRef } from "react";
 import { useNavigate, useParams, useLocation } from "react-router-dom";
 import Navbar from "../../components/Navbar";
 import "./Clash.css";
+import { LETTERS, buildWsUrl, medalClass } from "./shared";
 
 const DJANGO_API_URL = import.meta.env.VITE_DJANGO_API_URL;
-const DJANGO_ROOT_URL = DJANGO_API_URL.replace(/\/api\/?$/, "");
-const LETTERS = ["A", "B", "C", "D", "E"];
-
-function buildWsUrl(code, token) {
-  const proto = DJANGO_ROOT_URL.startsWith("https") ? "wss" : "ws";
-  const host = DJANGO_ROOT_URL.replace(/^https?:\/\//, "");
-  return `${proto}://${host}/ws/clash/${code}/?token=${token}`;
-}
-
-function medalClass(rank) {
-  if (rank === 1) return "gold";
-  if (rank === 2) return "silver";
-  if (rank === 3) return "bronze";
-  return "";
-}
-
 // phase: 'connecting' | 'countdown' | 'question' | 'answered' | 'reveal'
 
 export default function ClashPlay() {
