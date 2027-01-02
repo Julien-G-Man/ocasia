@@ -1,7 +1,7 @@
 from django.urls import path
 
-from .extract_text_helper import ajax_extract_text
 from .views import (
+    FlashcardExtractTextView,
     generate_flashcards,
     save_flashcard_deck,
     get_decks,
@@ -16,7 +16,7 @@ from .views import (
 urlpatterns = [
 
     # Extraction and generation
-    path("flashcards/ajax-extract-text/", ajax_extract_text, name="flashcards_extract_text" ),
+    path("flashcards/ajax-extract-text/", FlashcardExtractTextView.as_view(), name="flashcards_extract_text"),
     path("flashcards/generate/", generate_flashcards,name="flashcards_generate"),
 
     # Deck management

@@ -9,7 +9,8 @@ from django.db.models import Q
 
 from .models import Material
 from .serializers import MaterialSerializer, MaterialUploadSerializer
-from .helpers import _upload_file, _extract_pdf_text, SUBJECT_CHOICES, _cloudinary_candidate_urls
+from apps.core.shared.extraction import extract_pdf_text
+from .helpers import _upload_file, SUBJECT_CHOICES, _cloudinary_candidate_urls
 
 logger = logging.getLogger(__name__)
 
@@ -212,7 +213,7 @@ class MaterialExtractView(APIView):
                 status=502,
             )
 
-        text = _extract_pdf_text(file_bytes)
+        text = extract_pdf_text(file_bytes, prefer_pdfplumber=True)
         if not text:
             logger.warning('No text found in material %s: file=%r', material_id, material.original_filename)
             return Response(

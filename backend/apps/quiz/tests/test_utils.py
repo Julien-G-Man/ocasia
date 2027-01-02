@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, patch
 from django.test import SimpleTestCase, TestCase
 
 from apps.quiz.utils.download_helpers import HAS_REPORTLAB, build_download
-from apps.quiz.utils.extract_text import extract_file_text
+from apps.core.shared.extraction import extract_file_text
 from apps.quiz.utils.scoring import format_mcq_answer, score_to_sm2_quality
 from apps.core.shared.youtube import extract_video_id, fetch_youtube_content
 

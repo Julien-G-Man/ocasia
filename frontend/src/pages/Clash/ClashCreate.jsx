@@ -49,7 +49,7 @@ export default function ClashCreate() {
     const formData = new FormData();
     formData.append("slide_file", file);
     try {
-      const res = await fetch(`${DJANGO_API_URL}/quiz/ajax-extract-text/`, {
+      const res = await fetch(`${DJANGO_API_URL}/clash/ajax-extract-text/`, {
         method: "POST",
         headers: { Authorization: `Token ${token}` },
         body: formData,

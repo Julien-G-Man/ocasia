@@ -275,7 +275,7 @@ class QuizExtractTextViewTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn("Unsupported file format", response.data["error"])
 
-    @patch("apps.quiz.views.MAX_UPLOAD_BYTES", 5)
+    @patch("apps.core.extraction_views.MAX_UPLOAD_BYTES", 5)
     def test_oversized_file_returns_400(self):
         upload = SimpleUploadedFile(
             "notes.txt", b"123456789", content_type="text/plain"
@@ -286,7 +286,7 @@ class QuizExtractTextViewTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn("too large", response.data["error"])
 
-    @patch("apps.quiz.views.MAX_STUDY_TEXT", 10)
+    @patch.object(QuizExtractTextView, "max_chars", 10)
     def test_truncates_long_text(self):
         upload = SimpleUploadedFile(
             "notes.txt", b"x" * 100, content_type="text/plain"

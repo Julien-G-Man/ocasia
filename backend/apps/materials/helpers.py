@@ -1,5 +1,4 @@
 import os
-import io
 import logging
 import time
 from urllib.parse import urlparse
@@ -176,32 +175,3 @@ def _cloudinary_candidate_urls(file_url: str, original_filename: str = '') -> li
         seen.add(url)
         deduped.append(url)
     return deduped
-
-
-def _extract_pdf_text(file_bytes: bytes) -> str:
-    """pdfplumber → PyPDF2 fallback."""
-    text = ''
-    try:
-        import pdfplumber
-        with pdfplumber.open(io.BytesIO(file_bytes)) as pdf:
-            for page in pdf.pages:
-                t = page.extract_text()
-                if t:
-                    text += t + '\n'
-        if text.strip():
-            return text.replace("\x00", "").strip()
-    except Exception:
-        pass
-
-    try:
-        import PyPDF2
-        reader = PyPDF2.PdfReader(io.BytesIO(file_bytes))
-        for page in reader.pages:
-            t = page.extract_text()
-            if t:
-                text += t + '\n'
-    except Exception:
-        pass
-
-    return text.replace("\x00", "").strip()
-

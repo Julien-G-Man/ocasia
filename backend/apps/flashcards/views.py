@@ -21,6 +21,7 @@ from .serializers import (
 )
 from apps.core.ai_engine import APIIntegrationError
 from apps.core.ai_limits import AIExplainThrottle, AIGenerateThrottle, over_ai_limit
+from apps.core.extraction_views import ExtractTextView
 from apps.core.shared.auth import get_token_user, get_token_user_async
 from . import services
 
@@ -458,3 +459,8 @@ def delete_flashcard(request, card_id):
     except Exception:
         logger.exception("Failed to delete flashcard card_id=%s for user_id=%s", card_id, user.id)
         return JsonResponse({"error": "Failed to delete flashcard"}, status=500)
+
+
+class FlashcardExtractTextView(ExtractTextView):
+    service = "flashcards"
+    max_chars = 30_000

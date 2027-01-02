@@ -2,6 +2,7 @@ from django.urls import path
 from . import views
 
 urlpatterns = [
+    path("clash/ajax-extract-text/",         views.ClashExtractTextView.as_view(),  name="clash_extract_text"),
     path("clash/create/",                    views.CreateClashView.as_view(),       name="clash_create"),
     path("clash/join/",                      views.JoinClashView.as_view(),         name="clash_join"),
     path("clash/my/",                        views.MyClashesView.as_view(),         name="clash_my"),
