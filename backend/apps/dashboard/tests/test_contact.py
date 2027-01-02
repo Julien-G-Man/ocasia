@@ -19,7 +19,7 @@ MESSAGE = {
 
 
 @override_settings(SECURE_SSL_REDIRECT=False)
-@mock.patch("apps.dashboard.views.send_contact_emails")
+@mock.patch("apps.dashboard.services.EmailService.send_contact")
 class ContactInboxTests(APITestCase):
     def setUp(self):
         cache.clear()
