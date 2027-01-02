@@ -13,7 +13,7 @@ export default function ClashCreate() {
   const [searchParams] = useSearchParams();
   const token = localStorage.getItem("auth_token");
   const fileInputRef = useRef(null);
-  const autoTopic = useRef("");
+  const topicIsOwn = useRef(false); // typed by the user, so a file name must not replace it
 
   useEffect(() => {
     if (!token) navigate("/auth/login");
@@ -49,7 +49,7 @@ export default function ClashCreate() {
     const formData = new FormData();
     formData.append("slide_file", file);
     try {
-      const res = await fetch(`${DJANGO_API_URL}/quiz/ajax-extract-text/`, {
+      const res = await fetch(`${DJANGO_API_URL}/clash/ajax-extract-text/`, {
         method: "POST",
         headers: { Authorization: `Token ${token}` },
         body: formData,
@@ -58,11 +58,7 @@ export default function ClashCreate() {
       if (data.text) {
         setStudyText(data.text);
         setSourceTab("text");
-        // Replace the topic only if it is empty or came from an earlier file.
-        const previous = autoTopic.current;
-        const topic = topicFromFile(file.name);
-        autoTopic.current = topic;
-        setSubject((current) => (!current || current === previous ? topic : current));
+        if (!topicIsOwn.current) setSubject(topicFromFile(file.name));
       } else {
         setError("Could not extract text from this file.");
       }
@@ -206,7 +202,7 @@ export default function ClashCreate() {
               <label className="st-field">
                 <span>Topic</span>
                 <input className="st-input" value={subject} disabled={loading}
-                  onChange={(e) => { setSubject(e.target.value); setError(""); }}
+                  onChange={(e) => { topicIsOwn.current = e.target.value !== ""; setSubject(e.target.value); setError(""); }}
                   placeholder="e.g. Cell biology, World War II, Python…" />
               </label>
               <div className="st-field">

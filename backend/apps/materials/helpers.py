@@ -1,8 +1,9 @@
 import os
-import io
 import logging
+import re
 import time
-from urllib.parse import urlparse
+from datetime import datetime
+from urllib.parse import unquote, urlparse
 from dotenv import load_dotenv
 
 logger = logging.getLogger(__name__)
@@ -47,6 +48,75 @@ def _upload_file(file, user_id: int) -> str:
     return f'{settings.MEDIA_URL}{path}'
 
 
+def _stored_key(file_url: str) -> str:
+    """What storage calls the file behind a URL: a Cloudinary public_id or a local path.
+
+    Empty if the URL is not one of our uploads.
+    """
+    from django.conf import settings
+
+    if urlparse(file_url).netloc == 'res.cloudinary.com':
+        return unquote(_extract_cloudinary_public_id(file_url))
+    if file_url.startswith(f'{settings.MEDIA_URL}materials/'):
+        return file_url.removeprefix(settings.MEDIA_URL)
+    return ''
+
+
+def _delete_key(key: str, on_cloudinary: bool) -> None:
+    """Remove a stored file. Raises if storage fails."""
+    if not on_cloudinary:
+        from django.core.files.storage import default_storage
+        default_storage.delete(key)
+        return
+
+    import cloudinary.uploader
+    result = cloudinary.uploader.destroy(key, resource_type='raw', invalidate=True).get('result')
+    if result == 'not found':
+        logger.warning('Cloudinary had no file to delete at %s', key)
+    elif result != 'ok':
+        raise RuntimeError(f'Cloudinary did not delete {key}: {result}')
+
+
+def _delete_file(file_url: str) -> None:
+    """Remove an uploaded file from wherever it was stored. Raises if storage fails.
+
+    The URL decides, not STORAGE_BACKEND, which may have changed since the upload.
+    """
+    key = _stored_key(file_url)
+    if key:
+        _delete_key(key, on_cloudinary=urlparse(file_url).netloc == 'res.cloudinary.com')
+    else:
+        logger.warning('No stored file of ours to delete at %s', file_url)
+
+
+def _list_stored_files() -> dict:
+    """Every library file in the current storage, with when it was last written."""
+    if os.getenv('STORAGE_BACKEND') == 'cloudinary':
+        import cloudinary.api
+
+        files, cursor = {}, None
+        while True:
+            page = cloudinary.api.resources(
+                resource_type='raw', type='upload', prefix=f'lamla/{env}/materials/',
+                max_results=500, next_cursor=cursor,
+            )
+            for item in page['resources']:
+                files[item['public_id']] = datetime.fromisoformat(item['created_at'].replace('Z', '+00:00'))
+            cursor = page.get('next_cursor')
+            if not cursor:
+                return files
+
+    from django.core.files.storage import default_storage
+
+    if not default_storage.exists('materials'):
+        return {}
+    return {
+        f'materials/{user_dir}/{name}': default_storage.get_modified_time(f'materials/{user_dir}/{name}')
+        for user_dir in default_storage.listdir('materials')[0]
+        for name in default_storage.listdir(f'materials/{user_dir}')[1]
+    }
+
+
 def _extract_cloudinary_public_id(file_url: str) -> str:
     """Extract Cloudinary public_id from a file URL when possible."""
     if not file_url:
@@ -65,13 +135,11 @@ def _extract_cloudinary_public_id(file_url: str) -> str:
 
         tail = path[marker_idx + len(marker):]  # upload/v177.../public_id
         parts = [p for p in tail.split('/') if p]
-        if len(parts) < 3:
-            return ''
-
-        # Drop delivery type + version segment, keep remaining as public_id
-        # parts[0] -> upload/authenticated/private
-        # parts[1] -> v123...
-        public_id = '/'.join(parts[2:])
+        # parts[0] is the delivery type (upload/authenticated/private), then an optional v123... version.
+        parts = parts[1:]
+        if parts and re.fullmatch(r'v\d+', parts[0]):
+            parts = parts[1:]
+        public_id = '/'.join(parts)
         return public_id
     except Exception:
         logger.exception('Failed to parse Cloudinary public_id from URL')
@@ -176,32 +244,3 @@ def _cloudinary_candidate_urls(file_url: str, original_filename: str = '') -> li
         seen.add(url)
         deduped.append(url)
     return deduped
-
-
-def _extract_pdf_text(file_bytes: bytes) -> str:
-    """pdfplumber → PyPDF2 fallback."""
-    text = ''
-    try:
-        import pdfplumber
-        with pdfplumber.open(io.BytesIO(file_bytes)) as pdf:
-            for page in pdf.pages:
-                t = page.extract_text()
-                if t:
-                    text += t + '\n'
-        if text.strip():
-            return text.replace("\x00", "").strip()
-    except Exception:
-        pass
-
-    try:
-        import PyPDF2
-        reader = PyPDF2.PdfReader(io.BytesIO(file_bytes))
-        for page in reader.pages:
-            t = page.extract_text()
-            if t:
-                text += t + '\n'
-    except Exception:
-        pass
-
-    return text.replace("\x00", "").strip()
-

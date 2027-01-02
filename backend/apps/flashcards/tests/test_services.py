@@ -6,8 +6,7 @@ from django.test import SimpleTestCase
 
 from apps.flashcards.services import (
     FlashcardGenerationError,
-    explain_flashcard,
-    generate_flashcards,
+    FlashcardService,
 )
 
 GENERATE_TEXT = "apps.flashcards.services.ai_client.generate_text"
@@ -19,7 +18,7 @@ class FlashcardServiceTests(SimpleTestCase):
         generate_text.return_value = '[{"question": "Q", "answer": "A"}]'
         text = "a" * 40_000 + "END-OF-NOTES"
 
-        await generate_flashcards(text=text, subject="Biology")
+        await FlashcardService.generate_flashcards(text=text, subject="Biology")
 
         self.assertIn("END-OF-NOTES", generate_text.await_args.args[0])
 
@@ -27,7 +26,7 @@ class FlashcardServiceTests(SimpleTestCase):
     async def test_a_large_deck_gets_more_room_for_the_reply(self, generate_text):
         generate_text.return_value = '[{"question": "Q", "answer": "A"}]'
 
-        await generate_flashcards(text="a" * 100, subject="Maths", num_cards=25)
+        await FlashcardService.generate_flashcards(text="a" * 100, subject="Maths", num_cards=25)
 
         self.assertEqual(generate_text.await_args.kwargs["max_tokens"], 2000)
 
@@ -35,7 +34,7 @@ class FlashcardServiceTests(SimpleTestCase):
     async def test_explains_a_card(self, generate_text):
         generate_text.return_value = "  Chlorophyll absorbs light.  "
 
-        explanation = await explain_flashcard(question="What absorbs light?", answer="Chlorophyll")
+        explanation = await FlashcardService.explain_flashcard(question="What absorbs light?", answer="Chlorophyll")
 
         self.assertEqual(explanation, "Chlorophyll absorbs light.")
         self.assertIn("What absorbs light?", generate_text.await_args.args[0])
@@ -45,4 +44,4 @@ class FlashcardServiceTests(SimpleTestCase):
         generate_text.return_value = "   "
 
         with self.assertRaises(FlashcardGenerationError):
-            await explain_flashcard(question="Q", answer="A")
+            await FlashcardService.explain_flashcard(question="Q", answer="A")

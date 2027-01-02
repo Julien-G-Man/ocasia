@@ -13,7 +13,7 @@ class MaterialSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'title', 'description', 'subject',
             'file_url', 'original_filename', 'file_size', 'file_size_display',
-            'download_count', 'uploader_id', 'uploader_username', 'created_at',
+            'download_count', 'uploader_id', 'uploader_username', 'created_at', 'is_active',
         ]
         read_only_fields = fields
 

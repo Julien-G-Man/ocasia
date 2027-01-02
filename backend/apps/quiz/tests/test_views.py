@@ -275,7 +275,7 @@ class QuizExtractTextViewTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn("Unsupported file format", response.data["error"])
 
-    @patch("apps.quiz.views.MAX_UPLOAD_BYTES", 5)
+    @patch("apps.core.extraction_views.MAX_UPLOAD_BYTES", 5)
     def test_oversized_file_returns_400(self):
         upload = SimpleUploadedFile(
             "notes.txt", b"123456789", content_type="text/plain"
@@ -286,7 +286,7 @@ class QuizExtractTextViewTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn("too large", response.data["error"])
 
-    @patch("apps.quiz.views.MAX_STUDY_TEXT", 10)
+    @patch.object(QuizExtractTextView, "max_chars", 10)
     def test_truncates_long_text(self):
         upload = SimpleUploadedFile(
             "notes.txt", b"x" * 100, content_type="text/plain"
@@ -325,7 +325,7 @@ class QuizYouTubeExtractViewTests(TestCase):
         force_authenticate(request, user=self.user)
         return QuizYouTubeExtractView.as_view()(request)
 
-    @patch("apps.quiz.views.fetch_youtube_quiz_content", new_callable=AsyncMock)
+    @patch("apps.quiz.views.fetch_youtube_content", new_callable=AsyncMock)
     def test_returns_transcript_payload(self, fetch_content):
         fetch_content.return_value = {
             "text": "transcript",
@@ -345,7 +345,7 @@ class QuizYouTubeExtractViewTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn("url", response.data)
 
-    @patch("apps.quiz.views.fetch_youtube_quiz_content", new_callable=AsyncMock)
+    @patch("apps.quiz.views.fetch_youtube_content", new_callable=AsyncMock)
     def test_value_error_returns_400(self, fetch_content):
         fetch_content.side_effect = ValueError("Captions are disabled.")
 

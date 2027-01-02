@@ -1,0 +1,17 @@
+/** Number and date formatting shared across pages. */
+
+export const nfmt = (v) => (typeof v === 'number' ? v.toLocaleString() : (v ?? '0'));
+
+export const formatDateTime = (iso) => (iso
+  ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+  : '—');
+
+export const formatRelativeTime = (isoDate) => {
+  const date = new Date(isoDate);
+  if (Number.isNaN(date.getTime())) return '';
+  const seconds = Math.floor((Date.now() - date.getTime()) / 1000);
+  if (seconds < 60) return 'just now';
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
+  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
+  return `${Math.floor(seconds / 86400)}d ago`;
+};

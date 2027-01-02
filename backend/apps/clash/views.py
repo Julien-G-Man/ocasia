@@ -14,6 +14,7 @@ from rest_framework.views import APIView
 from apps.clash.serializers import CreateClashSerializer, JoinClashSerializer
 from apps.clash.services import ClashError, ClashService
 from apps.core.ai_limits import AIGenerateThrottle
+from apps.core.extraction_views import ExtractTextView
 
 logger = logging.getLogger(__name__)
 
@@ -41,6 +42,10 @@ class ClashAPIView(APIView):
             # The frontend shows a single "detail" message.
             raise ClashError(str(next(iter(serializer.errors.values()))[0]))
         return serializer.validated_data
+
+
+class ClashExtractTextView(ExtractTextView):
+    service = "clash"
 
 
 class CreateClashView(ClashAPIView):

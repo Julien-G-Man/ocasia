@@ -167,7 +167,7 @@ async def generate_flashcards(
     session_id: str | None = None,
 ) -> dict:
     """Pass chat or retrieved context to the flashcard-domain AI Engine service."""
-    from apps.flashcards.services import generate_flashcards as flashcard_service
+    from apps.flashcards.services import FlashcardService
 
     if not subject or not subject.strip():
         raise ValueError("Subject is required.")
@@ -179,7 +179,7 @@ async def generate_flashcards(
             text = ""
     if len((text or "").strip()) < 30:
         text = f"Topic: {subject}\nCreate flashcards using established subject-matter knowledge."
-    return await flashcard_service(
+    return await FlashcardService.generate_flashcards(
         text=text,
         subject=subject,
         num_cards=num_cards,

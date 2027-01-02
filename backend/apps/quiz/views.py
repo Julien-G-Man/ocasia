@@ -11,6 +11,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.core.ai_engine import APIIntegrationError
+from apps.core.shared.youtube import fetch_youtube_content
+from apps.core.extraction_views import ExtractTextView
 from apps.core.ai_limits import AIGenerateThrottle, QuizSubmitThrottle
 from apps.quiz.services import  (describe_student, generate_quiz, submit_quiz, 
     list_history, get_replay, list_weak_areas, list_due_topics)
@@ -22,12 +24,9 @@ from apps.quiz.serializers import (
     QuizYouTubeRequestSerializer,
 )
 from apps.quiz.utils.download_helpers import build_download
-from apps.quiz.utils.extract_text import extract_file_text
-from apps.quiz.utils.youtube_api import fetch_youtube_quiz_content
 
 logger = logging.getLogger(__name__)
 
-MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 MAX_STUDY_TEXT = 50_000
 
 
@@ -162,48 +161,9 @@ class QuizSubmitView(APIView):
         return Response(results)
 
 
-class QuizExtractTextView(APIView):
-    permission_classes = [IsAuthenticated]
-
-    def post(self, request):
-        file = request.FILES.get("slide_file")
-        if not file:
-            return Response({"error": "No file uploaded"}, status=status.HTTP_400_BAD_REQUEST)
-        if file.size > MAX_UPLOAD_BYTES:
-            return Response({"error": "File too large (max 10MB)"}, status=status.HTTP_400_BAD_REQUEST)
-
-        logger.info("Extracting text: file=%r size=%d bytes user=%s", file.name, file.size, request.user.email)
-        try:
-            text = extract_file_text(file)
-        except ValueError as exc:
-            logger.info("Extraction refused: file=%r reason=%s", file.name, exc)
-            return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-        except Exception:
-            logger.exception("Text extraction failed: file=%r user=%s", file.name, request.user.email)
-            return Response(
-                {"error": "Failed to extract text from file. Please try a different file."},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            )
-
-        if not text:
-            logger.warning("No text found: file=%r user=%s", file.name, request.user.email)
-            return Response(
-                {
-                    "error": (
-                        "No text could be extracted from this file. "
-                        "If this is a scanned/image-based PDF (common with matrix-heavy slides), "
-                        "please export to DOCX/TXT or upload a text-based PDF."
-                    )
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        logger.info("Extracted %d characters: file=%r user=%s", len(text), file.name, request.user.email)
-        if len(text) > MAX_STUDY_TEXT:
-            text = text[: MAX_STUDY_TEXT - 100] + "... [truncated]"
-
-        return Response({"text": text})
-
+class QuizExtractTextView(ExtractTextView):
+    service = "quiz"
+    max_chars = MAX_STUDY_TEXT
 
 class QuizYouTubeExtractView(APIView):
     permission_classes = [IsAuthenticated]
@@ -213,7 +173,7 @@ class QuizYouTubeExtractView(APIView):
         serializer.is_valid(raise_exception=True)
 
         try:
-            result = async_to_sync(fetch_youtube_quiz_content)(serializer.validated_data["url"])
+            result = async_to_sync(fetch_youtube_content)(serializer.validated_data["url"])
         except ValueError as exc:
             return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 

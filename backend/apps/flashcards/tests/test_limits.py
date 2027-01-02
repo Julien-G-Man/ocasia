@@ -14,7 +14,7 @@ PAYLOAD = {"subject": "Biology", "text": "Cells are the basic unit of every livi
 
 @override_settings(SECURE_SSL_REDIRECT=False)
 @patch.dict(SimpleRateThrottle.THROTTLE_RATES, {"ai_generate": "2/hour"})
-@patch("apps.flashcards.views.services.generate_flashcards", new_callable=AsyncMock, return_value={"cards": []})
+@patch("apps.flashcards.services.FlashcardService.generate_flashcards", new_callable=AsyncMock, return_value={"cards": []})
 class GenerationLimitTests(TestCase):
     def setUp(self):
         cache.clear()

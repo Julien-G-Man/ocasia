@@ -1,5 +1,5 @@
 """
-YouTube Transcript Utility for Quiz Generation
+YouTube transcripts, shared by quiz creation and the tutor's tool.
 
 Extracts transcripts from YouTube videos using youtube-transcript-api.
 Video title is fetched via the YouTube oEmbed endpoint (no API key needed).
@@ -95,9 +95,9 @@ async def _fetch_video_title(video_id: str) -> str:
     return ""
 
 
-async def fetch_youtube_quiz_content(url: str) -> dict:
+async def fetch_youtube_content(url: str, *, source: str = "quiz") -> dict:
     """
-    Main entry point for the quiz flow.
+    Main entry point. ``source`` names the caller in the logs.
 
     Parses the video ID, fetches the transcript (in a thread) and the title
     (async) concurrently, then returns a dict ready for the quiz pipeline.
@@ -112,6 +112,7 @@ async def fetch_youtube_quiz_content(url: str) -> dict:
     Raises:
         ValueError with a user-facing message on any expected failure.
     """
+    logger.info("YouTube transcript requested by %s", source)
     video_id = extract_video_id(url)
     if not video_id:
         logger.info("YouTube URL missing video_id url=%s", url)
@@ -140,7 +141,7 @@ async def fetch_youtube_quiz_content(url: str) -> dict:
     if len(transcript) < 50:
         logger.warning("YouTube transcript too short video_id=%s chars=%d", video_id, len(transcript))
         raise ValueError(
-            "The transcript for this video is too short to generate a useful quiz."
+            "The transcript for this video is too short to be useful."
         )
 
     logger.info("YouTube transcript fetched video_id=%s title=%r chars=%d", video_id, title, len(transcript))

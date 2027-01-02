@@ -5,6 +5,7 @@ import "../Dashboards/AdminDashboard.css";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faBolt } from "@fortawesome/free-solid-svg-icons";
 import Medal from "./Medal";
+import { formatDateTime } from "../../utils/format";
 
 const DJANGO_API_URL = import.meta.env.VITE_DJANGO_API_URL;
 
@@ -13,11 +14,6 @@ const DIFF_BADGE = {
   medium: "db-badge-blue",
   hard:   "db-badge-gray",
 };
-
-function fmt(iso) {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
-}
 
 export default function ClashHistory() {
   const navigate = useNavigate();
@@ -113,7 +109,7 @@ export default function ClashHistory() {
                     <td data-label="Score" style={{ fontWeight: 700, color: "var(--text-primary)" }}>
                       {c.score.toLocaleString()} pts
                     </td>
-                    <td data-label="Finished">{fmt(c.finished_at)}</td>
+                    <td data-label="Finished">{formatDateTime(c.finished_at)}</td>
                     <td>
                       <button
                         className="db-btn db-btn-ghost db-btn-sm"
