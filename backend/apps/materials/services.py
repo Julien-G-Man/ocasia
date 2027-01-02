@@ -4,7 +4,7 @@ import logging
 
 import httpx
 from django.core.cache import cache
-from django.db.models import Q
+from django.db.models import F, Q
 
 from apps.core.shared.extraction import extract_pdf_text
 
@@ -57,6 +57,7 @@ class MaterialService:
 
         used_subjects = (
             Material.objects
+            .filter(is_active=True)
             .exclude(subject='')
             .values_list('subject', flat=True)
             .distinct()
@@ -103,7 +104,7 @@ class MaterialService:
 
     def delete(self, material_id: int) -> None:
         """Only the uploader or an admin may delete."""
-        material = _get_material(material_id)
+        material = _get_material(material_id, include_hidden=True)
 
         is_owner = material.uploaded_by_id == self.user.id
         is_admin = getattr(self.user, 'is_admin', False)
@@ -118,9 +119,8 @@ class MaterialService:
     def download(material_id: int) -> str:
         """Count the download and return a link that works."""
         material = _get_material(material_id)
-        Material.objects.filter(id=material_id).update(
-            download_count=material.download_count + 1
-        )
+        # Counted in the database, so downloads made at the same moment all register.
+        Material.objects.filter(id=material_id).update(download_count=F('download_count') + 1)
         return _working_url(material)
 
     @staticmethod
@@ -150,9 +150,11 @@ class MaterialService:
         }
 
 
-def _get_material(material_id: int) -> Material:
+def _get_material(material_id: int, include_hidden: bool = False) -> Material:
+    """A soft-deleted (inactive) material counts as missing unless asked for."""
+    materials = Material.objects.all() if include_hidden else Material.objects.filter(is_active=True)
     try:
-        return Material.objects.get(id=material_id)
+        return materials.get(id=material_id)
     except Material.DoesNotExist:
         raise MaterialError('No Material matches the given query.', 404)
 
