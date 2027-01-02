@@ -72,7 +72,7 @@ class StudyMaterialTests(SimpleTestCase):
 
         self.assertIn("Topic: Binary search", service.await_args.kwargs["study_text"])
 
-    @patch("apps.flashcards.services.generate_flashcards", new_callable=AsyncMock, return_value={})
+    @patch("apps.flashcards.services.FlashcardService.generate_flashcards", new_callable=AsyncMock, return_value={})
     async def test_flashcards_without_uploads_are_about_the_topic(self, service):
         await generate_flashcards(subject="Binary search")
 

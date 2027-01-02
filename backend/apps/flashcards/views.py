@@ -1,466 +1,171 @@
+"""Flashcard API views: HTTP handling only; business logic and database access live in ``services``."""
+
 import asyncio
-import json
 import logging
-from time import perf_counter
-from django.core.cache import cache
-from django.http import JsonResponse
-from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_POST, require_http_methods
-from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
-from asgiref.sync import sync_to_async
-from django.db import transaction
-from django.db.models import Count, Q
-from .models import Deck, Flashcard
-from .scheduling import due_before, review
+
+from django.core.exceptions import PermissionDenied
+from django.http import Http404
+from rest_framework.exceptions import APIException, ParseError, Throttled
+from rest_framework.parsers import JSONParser
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.core.ai_engine import APIIntegrationError
+from apps.core.ai_limits import AIExplainThrottle, AIGenerateThrottle
+from apps.core.extraction_views import ExtractTextView
+
 from .serializers import (
-    GenerateFlashcardsRequestSerializer,
-    SaveDeckRequestSerializer,
-    ReviewFlashcardRequestSerializer,
     ExplainFlashcardRequestSerializer,
+    GenerateFlashcardsRequestSerializer,
+    ReviewFlashcardRequestSerializer,
+    SaveDeckRequestSerializer,
     UpdateFlashcardRequestSerializer,
 )
-from apps.core.ai_engine import APIIntegrationError
-from apps.core.ai_limits import AIExplainThrottle, AIGenerateThrottle, over_ai_limit
-from apps.core.extraction_views import ExtractTextView
-from apps.core.shared.auth import get_token_user, get_token_user_async
-from . import services
+from .services import FlashcardError, FlashcardGenerationError, FlashcardService
 
 logger = logging.getLogger(__name__)
 
-# Upper bound on a whole request, including provider fallbacks and JSON repair.
-GENERATE_TIMEOUT_SECONDS = 60
-EXPLAIN_TIMEOUT_SECONDS = 40
 
+class FlashcardAPIView(APIView):
+    """Turns failures into the ``{"error": ...}`` bodies the frontend reads."""
 
-async def _record_ai_latency(feature: str, duration_ms: int) -> None:
-    try:
-        from apps.dashboard.models import AIResponseLatency
-        await sync_to_async(AIResponseLatency.objects.create)(
-            feature=feature, duration_ms=duration_ms
-        )
-    except Exception:
-        pass
+    permission_classes = [IsAuthenticated]
+    parser_classes = [JSONParser]
+    failure_message = "Flashcard request failed"
+    timeout_message = "Flashcard request timed out"
+    unavailable_message = "Flashcard service is unavailable"
 
-
-def _parse_json_body(request):
-    if not request.body:
-        return None, JsonResponse({"error": "Request body is required"}, status=400)
-
-    try:
-        return json.loads(request.body), None
-    except json.JSONDecodeError:
-        return None, JsonResponse({"error": "Invalid JSON body"}, status=400)
-
-
-def _serializer_error_response(serializer):
-    return JsonResponse(
-        {
-            "error": "Invalid request data",
-            "details": serializer.errors,
-        },
-        status=400,
-    )
-
-@csrf_exempt
-@require_POST
-async def generate_flashcards(request):
-    try:
-        _user, auth_error = await get_token_user_async(request)
-        if auth_error:
-            return auth_error
-
-        data, json_error = _parse_json_body(request)
-        if json_error:
-            return json_error
-
-        serializer = GenerateFlashcardsRequestSerializer(data=data)
+    def validated(self, serializer_class) -> dict:
+        if not self.request.body:
+            raise FlashcardError("Request body is required")
+        serializer = serializer_class(data=self.request.data)
         if not serializer.is_valid():
-            return _serializer_error_response(serializer)
+            raise FlashcardError("Invalid request data", errors=serializer.errors)
+        return serializer.validated_data
 
-        payload = serializer.validated_data
+    def enforce_ai_limit(self, throttle_class) -> None:
+        """Called after validation, so that a rejected request doesn't use up the limit."""
+        throttle = throttle_class()
+        if not throttle.allow_request(self.request, self):
+            minutes = int((throttle.wait() or 0) // 60) + 1
+            raise Throttled(detail=f"You've reached the hourly AI limit. Please try again in {minutes} minute(s).")
 
-        limited = await over_ai_limit(AIGenerateThrottle, _user)
-        if limited:
-            return limited
-
-        _t0 = perf_counter()
-        result = await asyncio.wait_for(
-            services.generate_flashcards(
-                subject=payload["subject"],
-                text=payload["text"],
-                prompt=payload.get("prompt", ""),
-                num_cards=payload["num_cards"],
-                difficulty=payload["difficulty"],
-            ),
-            timeout=GENERATE_TIMEOUT_SECONDS,
-        )
-        asyncio.create_task(_record_ai_latency('flashcards', int((perf_counter() - _t0) * 1000)))
-
-        return JsonResponse(result)
-
-    except asyncio.TimeoutError:
-        return JsonResponse({"error": "Flashcard generation timed out"}, status=504)
-    except services.FlashcardGenerationError as exc:
-        logger.warning("Flashcards provider returned invalid output: %s", exc)
-        return JsonResponse({"error": str(exc)}, status=502)
-    except APIIntegrationError as exc:
-        logger.warning("Flashcards provider unavailable: %s", exc)
-        return JsonResponse({"error": "Flashcard generation service is unavailable"}, status=503)
-    except Exception:
-        logger.exception("Unexpected error in generate_flashcards")
-        return JsonResponse({"error": "Failed to generate flashcards"}, status=500)
-
-
-@csrf_exempt
-@require_POST
-def save_flashcard_deck(request):
-    user, auth_error = get_token_user(request)
-    if auth_error:
-        return auth_error
-
-    data, json_error = _parse_json_body(request)
-    if json_error:
-        return json_error
-
-    serializer = SaveDeckRequestSerializer(data=data)
-    if not serializer.is_valid():
-        return _serializer_error_response(serializer)
-
-    payload = serializer.validated_data
-
-    try:
-        with transaction.atomic():
-            deck = Deck.objects.create(
-                user=user,
-                title=payload["subject"],
-                subject=payload["subject"],
-            )
-
-            cards = payload["cards"]
-            objs = [
-                Flashcard(
-                    deck=deck,
-                    question=c["question"],
-                    answer=c["answer"],
-                )
-                for c in cards
-            ]
-
-            Flashcard.objects.bulk_create(objs)
-
-        cache.delete_many([f'flash:hist:{user.id}', 'admin:stats'])
-        return JsonResponse({"deck_id": deck.id}, status=201)
-    except Exception:
-        logger.exception("Failed to save flashcard deck for user_id=%s", user.id)
-        return JsonResponse({"error": "Failed to save flashcard deck"}, status=500)
-    
-
-def get_decks(request):
-    user, auth_error = get_token_user(request)
-    if auth_error:
-        return auth_error
-
-    try:
-        decks = Deck.objects.filter(user=user).annotate(
-            card_count=Count("cards"),
-            due_today=Count("cards", filter=Q(cards__next_review__lt=due_before())),
-        ).order_by("-created_at")
-
-        # Pagination support
-        page = request.GET.get("page", 1)
-        page_size = request.GET.get("page_size", 20)
-
-        try:
-            page = int(page)
-            page_size = min(int(page_size), 100)  # Max 100 per page
-        except (ValueError, TypeError):
-            return JsonResponse({"error": "Invalid pagination parameters"}, status=400)
-
-        paginator = Paginator(decks, page_size)
-
-        try:
-            page_obj = paginator.page(page)
-        except PageNotAnInteger:
-            page_obj = paginator.page(1)
-        except EmptyPage:
-            page_obj = paginator.page(paginator.num_pages)
-
-        return JsonResponse(
-            {
-                "decks": [
-                    {
-                        "id": d.id,
-                        "title": d.title,
-                        "created_at": d.created_at.isoformat(),
-                        "card_count": d.card_count,
-                        "due_today": d.due_today,
-                    }
-                    for d in page_obj
-                ],
-                "pagination": {
-                    "current_page": page_obj.number,
-                    "total_pages": paginator.num_pages,
-                    "total_count": paginator.count,
-                    "page_size": page_size,
-                    "has_next": page_obj.has_next(),
-                    "has_previous": page_obj.has_previous(),
-                }
-            }
-        )
-    except Exception:
-        logger.exception("Failed to fetch decks for user_id=%s", user.id)
-        return JsonResponse({"error": "Failed to fetch decks"}, status=500)
-
-
-def get_flashcards_history(request):
-    user, auth_error = get_token_user(request)
-    if auth_error:
-        return auth_error
-
-    cache_key = f'flash:hist:{user.id}'
-    cached = cache.get(cache_key)
-    if cached is not None:
-        return JsonResponse(cached)
-
-    try:
-        decks = (
-            Deck.objects.filter(user=user)
-            .annotate(card_count=Count("cards"))
-            .order_by("-created_at")[:30]
-        )
-
-        result = {
-            "history": [
-                {
-                    "id": d.id,
-                    "title": d.title,
-                    "subject": d.subject,
-                    "card_count": d.card_count,
-                    "created_at": d.created_at.isoformat(),
-                }
-                for d in decks
-            ]
-        }
-        cache.set(cache_key, result, timeout=120)
-        return JsonResponse(result)
-    except Exception:
-        logger.exception("Failed to fetch flashcards history for user_id=%s", user.id)
-        return JsonResponse({"error": "Failed to fetch flashcards history"}, status=500)
-    
-@csrf_exempt
-@require_http_methods(["GET", "DELETE"])
-def get_deck_cards(request, deck_id):
-    user, auth_error = get_token_user(request)
-    if auth_error:
-        return auth_error
-
-    deck = Deck.objects.filter(id=deck_id, user=user).first()
-
-    if request.method == "DELETE":
-        if not deck:
-            return JsonResponse({"error": "Deck not found"}, status=404)
-
-        try:
-            deck.delete()
-            return JsonResponse({"status": "deleted"})
-        except Exception:
-            logger.exception("Failed to delete deck_id=%s for user_id=%s", deck_id, user.id)
-            return JsonResponse({"error": "Failed to delete deck"}, status=500)
-
-    if not deck:
-        return JsonResponse({"error": "Deck not found"}, status=404)
-
-    try:
-        cards = Flashcard.objects.filter(
-            deck_id=deck_id,
-            deck__user=user,
-        ).order_by("next_review", "id").values("id", "question", "answer", "next_review")
-
-        cutoff = due_before()
-        return JsonResponse(
-            {
-                "title": deck.title,
-                "cards": [{**card, "due": card.pop("next_review") < cutoff} for card in cards],
-            }
-        )
-    except Exception:
-        logger.exception("Failed to fetch deck cards for deck_id=%s user_id=%s", deck_id, user.id)
-        return JsonResponse({"error": "Failed to fetch deck cards"}, status=500)
-    
-@csrf_exempt
-@require_POST
-def review_flashcard(request):
-    user, auth_error = get_token_user(request)
-    if auth_error:
-        return auth_error
-
-    try:
-        data, json_error = _parse_json_body(request)
-        if json_error:
-            return json_error
-
-        serializer = ReviewFlashcardRequestSerializer(data=data)
-        if not serializer.is_valid():
-            return _serializer_error_response(serializer)
-
-        payload = serializer.validated_data
-
-        card = Flashcard.objects.get(
-            id=payload["card_id"],
-            deck__user=user,
-        )
-
-        review(card, payload["quality"])
-        return JsonResponse({"status": "updated"})
-    except Flashcard.DoesNotExist:
-        return JsonResponse({"error": "Flashcard not found"}, status=404)
-    except Exception:
-        logger.exception("Failed to review flashcard for user_id=%s", user.id)
-        return JsonResponse({"error": "Failed to review flashcard"}, status=500)
-
-
-@csrf_exempt
-@require_POST
-async def explain_flashcard(request):
-    user, auth_error = await get_token_user_async(request)
-    if auth_error:
-        return auth_error
-
-    try:
-        data, json_error = _parse_json_body(request)
-        if json_error:
-            return json_error
-
-        serializer = ExplainFlashcardRequestSerializer(data=data)
-        if not serializer.is_valid():
-            return _serializer_error_response(serializer)
-
-        payload = serializer.validated_data
-        card_id = payload.get("card_id")
-        
-        # If card_id is provided, check cache first
-        if card_id:
-            try:
-                card = await sync_to_async(Flashcard.objects.get)(
-                    id=card_id,
-                    deck__user=user,
-                )
-                
-                # Return cached explanation if available
-                if card.explanation:
-                    return JsonResponse({"explanation": card.explanation})
-                
-                # Use card's question and answer
-                question = card.question
-                answer = card.answer
-            except Flashcard.DoesNotExist:
-                return JsonResponse({"error": "Flashcard not found"}, status=404)
-        else:
-            # Use provided question and answer
-            question = payload["question"]
-            answer = payload["answer"]
-
-        limited = await over_ai_limit(AIExplainThrottle, user)  # cached ones above are free
-        if limited:
-            return limited
-
-        explanation = await asyncio.wait_for(
-            services.explain_flashcard(question=question, answer=answer),
-            timeout=EXPLAIN_TIMEOUT_SECONDS,
-        )
-
-        # Cache the explanation if card_id was provided
-        if card_id:
-            card.explanation = explanation
-            await sync_to_async(card.save)(update_fields=["explanation"])
-
-        return JsonResponse({"explanation": explanation, "fallback_used": False})
-    except asyncio.TimeoutError:
-        return JsonResponse({"error": "Flashcard explanation timed out"}, status=504)
-    except services.FlashcardGenerationError as exc:
-        logger.warning("Flashcards explain provider returned nothing: %s", exc)
-        return JsonResponse({"error": str(exc)}, status=502)
-    except APIIntegrationError as exc:
-        logger.warning("Flashcards explain provider unavailable: %s", exc)
-        return JsonResponse({"error": "Flashcard explanation service is unavailable"}, status=503)
-    except Exception:
-        logger.exception("Unexpected error in explain_flashcard")
-        return JsonResponse({"error": "Failed to explain flashcard"}, status=500)
-
-
-@csrf_exempt
-@require_POST
-def update_flashcard(request):
-    """Update a flashcard's question and answer."""
-    user, auth_error = get_token_user(request)
-    if auth_error:
-        return auth_error
-
-    try:
-        data, json_error = _parse_json_body(request)
-        if json_error:
-            return json_error
-
-        serializer = UpdateFlashcardRequestSerializer(data=data)
-        if not serializer.is_valid():
-            return _serializer_error_response(serializer)
-
-        payload = serializer.validated_data
-
-        # select_for_update() only works inside a transaction.
-        with transaction.atomic():
-            card = Flashcard.objects.select_for_update().get(
-                id=payload["card_id"],
-                deck__user=user,
-            )
-
-            card.question = payload["question"]
-            card.answer = payload["answer"]
-            card.save(update_fields=["question", "answer"])
-
-        return JsonResponse({
-            "status": "updated",
-            "card": {
-                "id": card.id,
-                "question": card.question,
-                "answer": card.answer,
-            }
-        })
-    except Flashcard.DoesNotExist:
-        return JsonResponse({"error": "Flashcard not found"}, status=404)
-    except Exception:
-        logger.exception("Failed to update flashcard for user_id=%s", user.id)
-        return JsonResponse({"error": "Failed to update flashcard"}, status=500)
-
-
-@csrf_exempt
-@require_http_methods(["DELETE", "POST"])
-def delete_flashcard(request, card_id):
-    """Delete a specific flashcard."""
-    user, auth_error = get_token_user(request)
-    if auth_error:
-        return auth_error
-
-    try:
-        card = Flashcard.objects.get(
-            id=card_id,
-            deck__user=user,
-        )
-
-        deck_id = card.deck_id
-        card.delete()
-
-        return JsonResponse({
-            "status": "deleted",
-            "deck_id": deck_id,
-        })
-    except Flashcard.DoesNotExist:
-        return JsonResponse({"error": "Flashcard not found"}, status=404)
-    except Exception:
-        logger.exception("Failed to delete flashcard card_id=%s for user_id=%s", card_id, user.id)
-        return JsonResponse({"error": "Failed to delete flashcard"}, status=500)
+    def handle_exception(self, exc):
+        if isinstance(exc, FlashcardError):
+            body = {"error": exc.detail}
+            if exc.errors is not None:
+                body["details"] = exc.errors
+            return Response(body, status=exc.status_code)
+        if isinstance(exc, ParseError):
+            return Response({"error": "Invalid JSON body"}, status=400)
+        if isinstance(exc, Throttled):
+            return Response({"error": exc.detail, "detail": exc.detail}, status=429)
+        if isinstance(exc, (APIException, Http404, PermissionDenied)):
+            return super().handle_exception(exc)
+        if isinstance(exc, asyncio.TimeoutError):
+            return Response({"error": self.timeout_message}, status=504)
+        if isinstance(exc, FlashcardGenerationError):
+            logger.warning("Flashcards provider returned invalid output: %s", exc)
+            return Response({"error": str(exc)}, status=502)
+        if isinstance(exc, APIIntegrationError):
+            logger.warning("Flashcards provider unavailable: %s", exc)
+            return Response({"error": self.unavailable_message}, status=503)
+        logger.error("%s for user_id=%s %s", self.failure_message, self.request.user.id, self.kwargs, exc_info=exc)
+        return Response({"error": self.failure_message}, status=500)
 
 
 class FlashcardExtractTextView(ExtractTextView):
     service = "flashcards"
     max_chars = 30_000
+
+
+class GenerateFlashcardsView(FlashcardAPIView):
+    failure_message = "Failed to generate flashcards"
+    timeout_message = "Flashcard generation timed out"
+    unavailable_message = "Flashcard generation service is unavailable"
+
+    def post(self, request):
+        data = self.validated(GenerateFlashcardsRequestSerializer)
+        self.enforce_ai_limit(AIGenerateThrottle)
+        return Response(FlashcardService(request.user).generate(**data))
+
+
+class ExplainFlashcardView(FlashcardAPIView):
+    failure_message = "Failed to explain flashcard"
+    timeout_message = "Flashcard explanation timed out"
+    unavailable_message = "Flashcard explanation service is unavailable"
+
+    def post(self, request):
+        data = self.validated(ExplainFlashcardRequestSerializer)
+        return Response(FlashcardService(request.user).explain(
+            before_generating=lambda: self.enforce_ai_limit(AIExplainThrottle), **data,
+        ))
+
+
+class SaveDeckView(FlashcardAPIView):
+    failure_message = "Failed to save flashcard deck"
+
+    def post(self, request):
+        data = self.validated(SaveDeckRequestSerializer)
+        deck_id = FlashcardService(request.user).save_deck(data["subject"], data["cards"])
+        return Response({"deck_id": deck_id}, status=201)
+
+
+class DeckListView(FlashcardAPIView):
+    failure_message = "Failed to fetch decks"
+
+    def get(self, request):
+        try:
+            page = int(request.query_params.get("page", 1))
+            page_size = min(int(request.query_params.get("page_size", 20)), 100)  # Max 100 per page
+        except (ValueError, TypeError):
+            raise FlashcardError("Invalid pagination parameters")
+        return Response(FlashcardService(request.user).list_decks(page, page_size))
+
+
+class HistoryView(FlashcardAPIView):
+    failure_message = "Failed to fetch flashcards history"
+
+    def get(self, request):
+        return Response(FlashcardService(request.user).history())
+
+
+class DeckCardsView(FlashcardAPIView):
+    failure_message = "Failed to fetch deck cards"
+
+    def get(self, request, deck_id):
+        return Response(FlashcardService(request.user).deck_cards(deck_id))
+
+    def delete(self, request, deck_id):
+        self.failure_message = "Failed to delete deck"
+        FlashcardService(request.user).delete_deck(deck_id)
+        return Response({"status": "deleted"})
+
+
+class ReviewFlashcardView(FlashcardAPIView):
+    failure_message = "Failed to review flashcard"
+
+    def post(self, request):
+        data = self.validated(ReviewFlashcardRequestSerializer)
+        FlashcardService(request.user).review_card(data["card_id"], data["quality"])
+        return Response({"status": "updated"})
+
+
+class UpdateFlashcardView(FlashcardAPIView):
+    failure_message = "Failed to update flashcard"
+
+    def post(self, request):
+        data = self.validated(UpdateFlashcardRequestSerializer)
+        card = FlashcardService(request.user).update_card(data["card_id"], data["question"], data["answer"])
+        return Response({"status": "updated", "card": card})
+
+
+class DeleteFlashcardView(FlashcardAPIView):
+    failure_message = "Failed to delete flashcard"
+
+    def delete(self, request, card_id):
+        deck_id = FlashcardService(request.user).delete_card(card_id)
+        return Response({"status": "deleted", "deck_id": deck_id})
+
+    post = delete

@@ -3,7 +3,7 @@ from unittest.mock import AsyncMock, patch
 
 from django.test import SimpleTestCase
 
-from apps.flashcards.services import generate_flashcards
+from apps.flashcards.services import FlashcardService
 from apps.quiz.services import QuizGenerationError, generate_quiz
 from apps.tutor.agent.tools.content import (
     generate_flashcards as agent_generate_flashcards,
@@ -65,7 +65,7 @@ class FlashcardServiceTests(SimpleTestCase):
             {"question": " What absorbs light? ", "answer": "Chlorophyll"},
         ]})
 
-        result = await generate_flashcards(
+        result = await FlashcardService.generate_flashcards(
             text=STUDY_TEXT, subject="Biology", num_cards=2, difficulty="exam"
         )
 
@@ -75,13 +75,13 @@ class FlashcardServiceTests(SimpleTestCase):
     @patch("apps.flashcards.services.ai_client.generate_text", new_callable=AsyncMock)
     async def test_repairs_invalid_flashcard_json(self, generate_text):
         generate_text.side_effect = ["bad", json.dumps([{"question": "Q", "answer": "A"}])]
-        result = await generate_flashcards(text=STUDY_TEXT, subject="Biology")
+        result = await FlashcardService.generate_flashcards(text=STUDY_TEXT, subject="Biology")
         self.assertEqual(result["cards"], [{"question": "Q", "answer": "A"}])
         self.assertEqual(generate_text.await_count, 2)
 
     async def test_rejects_short_study_text_before_provider_call(self):
         with self.assertRaisesMessage(ValueError, "at least 30 characters"):
-            await generate_flashcards(text="too short", subject="Biology")
+            await FlashcardService.generate_flashcards(text="too short", subject="Biology")
 
 
 class AgentStudyContentAdapterTests(SimpleTestCase):
@@ -106,7 +106,7 @@ class AgentStudyContentAdapterTests(SimpleTestCase):
         self.assertEqual(quiz_service.await_args.kwargs["source_type"], "retrieval")
 
     @patch("apps.tutor.agent.tools.content._retrieved_study_text", new_callable=AsyncMock)
-    @patch("apps.flashcards.services.generate_flashcards", new_callable=AsyncMock)
+    @patch("apps.flashcards.services.FlashcardService.generate_flashcards", new_callable=AsyncMock)
     async def test_flashcards_resolve_topic_from_rag_before_generation(self, service, retrieve):
         retrieve.return_value = STUDY_TEXT
         service.return_value = {"cards": []}
