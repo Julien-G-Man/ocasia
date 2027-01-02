@@ -61,7 +61,7 @@ export default function FlashcardCreate() {
   const [activeTab, setActiveTab] = useState("fileContent");
 
   const fileRef = useRef(null);
-  const autoTopic = useRef("");
+  const topicIsOwn = useRef(false); // picked or typed by the user, so a file name must not replace it
 
   useEffect(() => {
     if (!isAuthenticated) navigate("/auth/login");
@@ -100,11 +100,9 @@ export default function FlashcardCreate() {
       });
       setText(res.data?.text || "");
       setActiveTab("textContent");
-      // Suggest the file name, without replacing a subject the user chose or typed.
-      if (!subject || (subject === "Other" && (!customSubject || customSubject === autoTopic.current))) {
-        autoTopic.current = topicFromFile(file.name);
+      if (!topicIsOwn.current) {
         setSubject("Other");
-        setCustomSubject(autoTopic.current);
+        setCustomSubject(topicFromFile(file.name));
       }
     } catch (err) {
       console.error("Flashcard text extraction failed", err);
@@ -229,14 +227,14 @@ export default function FlashcardCreate() {
                 <h2>Your deck</h2>
                 <label className="st-field">
                   <span>Subject</span>
-                  <select className="st-input" value={subject} onChange={(e) => setSubject(e.target.value)}>
+                  <select className="st-input" value={subject} onChange={(e) => { topicIsOwn.current = !["", "Other"].includes(e.target.value); setSubject(e.target.value); }}>
                     <option value="">Select a subject</option>
                     {SUBJECT_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
                   </select>
                 </label>
                 {subject === "Other" && (
                   <input className="st-input" style={{ marginTop: 10 }} aria-label="Your subject"
-                    value={customSubject} onChange={(e) => setCustomSubject(e.target.value)} placeholder="Your subject" />
+                    value={customSubject} onChange={(e) => { topicIsOwn.current = e.target.value !== ""; setCustomSubject(e.target.value); }} placeholder="Your subject" />
                 )}
                 <div className="st-field">
                   <span>Number of cards</span>
