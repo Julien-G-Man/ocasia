@@ -1,9 +1,11 @@
 from django.core.cache import cache
+from django.http import JsonResponse
 from django.utils import timezone
 import json
 from asgiref.sync import sync_to_async
 
 from .models import AnonymousUsageEvent
+from .services.platform import PlatformGate, Refused
 
 
 class AnonymousUsageTrackingMiddleware:
@@ -227,4 +229,21 @@ class AnonymousUsageTrackingMiddleware:
             # Tracking should never break the main request flow.
             pass
 
+        return response
+
+
+class PlatformSettingsMiddleware:
+    """Refuses requests that the admin's settings don't allow."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        gate = PlatformGate(request)
+        try:
+            gate.admit()
+        except Refused as refusal:
+            return JsonResponse(refusal.body, status=refusal.status)
+        response = self.get_response(request)
+        gate.settle(response.status_code)
         return response

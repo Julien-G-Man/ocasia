@@ -179,4 +179,18 @@ class SystemSettings(models.Model):
         return instance
 
 
-__all__ = ["DeletedUser", "SystemSettings", "QuizExperienceRating", "AnonymousUsageEvent", "AIResponseLatency", "ContactMessage"]
+class DailyUsage(models.Model):
+    """What each user has used of the admin's daily limits. Kept in the database so a restart doesn't reset it."""
+
+    user = models.ForeignKey("accounts.User", on_delete=models.CASCADE, related_name="daily_usage")
+    day = models.DateField()
+    kind = models.CharField(max_length=10)
+    count = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "day", "kind"], name="one_daily_usage_per_kind"),
+        ]
+
+
+__all__ = ["DailyUsage", "DeletedUser", "SystemSettings", "QuizExperienceRating", "AnonymousUsageEvent", "AIResponseLatency", "ContactMessage"]
