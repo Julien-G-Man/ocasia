@@ -18,7 +18,7 @@ def pdf(name="notes.pdf", content_type="application/pdf", size=16):
 
 
 @override_settings(SECURE_SSL_REDIRECT=False)
-@mock.patch("apps.materials.views._upload_file", return_value="https://files.example/notes.pdf")
+@mock.patch("apps.materials.services._upload_file", return_value="https://files.example/notes.pdf")
 class UploadTests(APITestCase):
     def setUp(self):
         cache.clear()

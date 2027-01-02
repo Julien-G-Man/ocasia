@@ -93,7 +93,7 @@ class DownloadAndExtractTests(APITestCase):
         self.material.refresh_from_db()
         self.assertEqual(self.material.download_count, 1)
 
-    @mock.patch("apps.materials.views.extract_pdf_text", return_value="Dijkstra " * 10_000)
+    @mock.patch("apps.materials.services.extract_pdf_text", return_value="Dijkstra " * 10_000)
     def test_extract_returns_capped_text_with_the_subject_name(self, _text, get):
         get.return_value = fetched()
 
@@ -113,7 +113,7 @@ class DownloadAndExtractTests(APITestCase):
 
         self.assertEqual(self.post("extract").status_code, 502)
 
-    @mock.patch("apps.materials.views.extract_pdf_text", return_value="")
+    @mock.patch("apps.materials.services.extract_pdf_text", return_value="")
     def test_extract_reports_a_scanned_pdf(self, _text, get):
         get.return_value = fetched()
 
