@@ -8,8 +8,6 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST, require_http_methods
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from asgiref.sync import sync_to_async
-from rest_framework.authentication import TokenAuthentication
-from rest_framework.exceptions import AuthenticationFailed
 from django.db import transaction
 from django.db.models import Count, Q
 from .models import Deck, Flashcard
@@ -23,6 +21,7 @@ from .serializers import (
 )
 from apps.core.ai_engine import APIIntegrationError
 from apps.core.ai_limits import AIExplainThrottle, AIGenerateThrottle, over_ai_limit
+from apps.core.shared.auth import get_token_user, get_token_user_async
 from . import services
 
 logger = logging.getLogger(__name__)
@@ -61,60 +60,11 @@ def _serializer_error_response(serializer):
         status=400,
     )
 
-def _get_authenticated_user(request):
-    """
-    Authenticate API requests using DRF token auth.
-    Returns (user, error_response). error_response is None on success.
-    """
-    try:
-        auth_result = TokenAuthentication().authenticate(request)
-    except AuthenticationFailed as exc:
-        return None, JsonResponse({"detail": str(exc)}, status=401)
-
-    if auth_result is None:
-        return None, JsonResponse(
-            {"detail": "Authentication credentials were not provided."},
-            status=401
-        )
-
-    user, _token = auth_result
-    if not user or not user.is_active:
-        return None, JsonResponse({"detail": "Invalid user."}, status=401)
-
-    return user, None
-
-
-async def _get_authenticated_user_async(request):
-    """
-    Async-safe token authentication for async views.
-    TokenAuthentication touches DB, so run in a thread.
-    """
-    try:
-        auth_result = await sync_to_async(
-            TokenAuthentication().authenticate,
-            thread_sensitive=True
-        )(request)
-    except AuthenticationFailed as exc:
-        return None, JsonResponse({"detail": str(exc)}, status=401)
-
-    if auth_result is None:
-        return None, JsonResponse(
-            {"detail": "Authentication credentials were not provided."},
-            status=401
-        )
-
-    user, _token = auth_result
-    if not user or not user.is_active:
-        return None, JsonResponse({"detail": "Invalid user."}, status=401)
-
-    return user, None
-
-
 @csrf_exempt
 @require_POST
 async def generate_flashcards(request):
     try:
-        _user, auth_error = await _get_authenticated_user_async(request)
+        _user, auth_error = await get_token_user_async(request)
         if auth_error:
             return auth_error
 
@@ -163,7 +113,7 @@ async def generate_flashcards(request):
 @csrf_exempt
 @require_POST
 def save_flashcard_deck(request):
-    user, auth_error = _get_authenticated_user(request)
+    user, auth_error = get_token_user(request)
     if auth_error:
         return auth_error
 
@@ -205,7 +155,7 @@ def save_flashcard_deck(request):
     
 
 def get_decks(request):
-    user, auth_error = _get_authenticated_user(request)
+    user, auth_error = get_token_user(request)
     if auth_error:
         return auth_error
 
@@ -262,7 +212,7 @@ def get_decks(request):
 
 
 def get_flashcards_history(request):
-    user, auth_error = _get_authenticated_user(request)
+    user, auth_error = get_token_user(request)
     if auth_error:
         return auth_error
 
@@ -299,7 +249,7 @@ def get_flashcards_history(request):
 @csrf_exempt
 @require_http_methods(["GET", "DELETE"])
 def get_deck_cards(request, deck_id):
-    user, auth_error = _get_authenticated_user(request)
+    user, auth_error = get_token_user(request)
     if auth_error:
         return auth_error
 
@@ -339,7 +289,7 @@ def get_deck_cards(request, deck_id):
 @csrf_exempt
 @require_POST
 def review_flashcard(request):
-    user, auth_error = _get_authenticated_user(request)
+    user, auth_error = get_token_user(request)
     if auth_error:
         return auth_error
 
@@ -371,7 +321,7 @@ def review_flashcard(request):
 @csrf_exempt
 @require_POST
 async def explain_flashcard(request):
-    user, auth_error = await _get_authenticated_user_async(request)
+    user, auth_error = await get_token_user_async(request)
     if auth_error:
         return auth_error
 
@@ -441,7 +391,7 @@ async def explain_flashcard(request):
 @require_POST
 def update_flashcard(request):
     """Update a flashcard's question and answer."""
-    user, auth_error = _get_authenticated_user(request)
+    user, auth_error = get_token_user(request)
     if auth_error:
         return auth_error
 
@@ -486,7 +436,7 @@ def update_flashcard(request):
 @require_http_methods(["DELETE", "POST"])
 def delete_flashcard(request, card_id):
     """Delete a specific flashcard."""
-    user, auth_error = _get_authenticated_user(request)
+    user, auth_error = get_token_user(request)
     if auth_error:
         return auth_error
 

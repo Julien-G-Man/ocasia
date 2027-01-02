@@ -16,7 +16,7 @@ EXPLAIN = "apps.flashcards.services.explain_flashcard"
 
 
 @patch(f"{VIEWS}._record_ai_latency", new=AsyncMock())
-@patch(f"{VIEWS}._get_authenticated_user_async", new=AsyncMock(return_value=(SimpleNamespace(id=1, pk=1, is_authenticated=True), None)))
+@patch(f"{VIEWS}.get_token_user_async", new=AsyncMock(return_value=(SimpleNamespace(id=1, pk=1, is_authenticated=True), None)))
 class AiFlashcardViewTests(SimpleTestCase):
     def _post(self, view, payload):
         request = AsyncRequestFactory().post("/", data=json.dumps(payload), content_type="application/json")
