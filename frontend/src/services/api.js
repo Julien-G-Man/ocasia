@@ -22,10 +22,15 @@ djangoApi.interceptors.request.use((config) => {
   return config;
 });
 
+export const MAINTENANCE_EVENT = "ocasia:maintenance";
+
 // The server no longer accepts this token (account deleted or deactivated, or signed in
 // elsewhere), so stop showing the user as signed in.
 djangoApi.interceptors.response.use(undefined, (error) => {
   const detail = error?.response?.data?.detail;
+  if (error?.response?.data?.maintenance) {
+    window.dispatchEvent(new CustomEvent(MAINTENANCE_EVENT, { detail }));
+  }
   if (detail === "Invalid token." || detail === "User inactive or deleted.") {
     localStorage.removeItem("auth_token");
     localStorage.removeItem("user");

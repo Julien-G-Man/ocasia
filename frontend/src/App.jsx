@@ -40,6 +40,7 @@ import Materials from "./pages/Materials/CommunityMaterials";
 import MaterialsMine from "./pages/Materials/MyMaterials";
 import MaterialUpload from "./pages/Materials/MaterialUpload";
 import NotFound from "./pages/NotFound/NotFound";
+import MaintenanceNotice from "./components/MaintenanceNotice/MaintenanceNotice";
 import Donate from "./pages/Donate/Donate";
 import PrivacyPolicy from "./pages/Legal/PrivacyPolicy";
 import TermsOfService from "./pages/Legal/TermsOfService";
@@ -106,6 +107,7 @@ function App() {
       <AuthProvider>
         <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
           <ScrollToTop />
+          <MaintenanceNotice />
           <Routes>
             <Route path="/" element={<Home />} />
             {/* <Route path="/about" element={<About />} /> */}
