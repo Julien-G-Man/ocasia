@@ -115,6 +115,7 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'apps.dashboard.middleware.AnonymousUsageTrackingMiddleware',
+    'apps.dashboard.middleware.PlatformSettingsMiddleware',
 ]
 
 ROOT_URLCONF = 'config.urls'

@@ -24,6 +24,7 @@ from django.core.cache import cache
 from django.utils import timezone
 from rest_framework.authtoken.models import Token
 
+from apps.dashboard.services.platform import locked_out
 from .models import ClashRoom, ClashParticipant
 
 logger = logging.getLogger(__name__)
@@ -58,6 +59,10 @@ class ClashConsumer(AsyncJsonWebsocketConsumer):
         self.user = await self._auth_token(token_key)
         if not self.user:
             await self.close(code=4001)
+            return
+        # The HTTP middleware never sees WebSocket connections.
+        if await sync_to_async(locked_out)(self.user):
+            await self.close(code=4003)
             return
 
         # Validate room
@@ -129,6 +134,11 @@ class ClashConsumer(AsyncJsonWebsocketConsumer):
     # ─────────────────────────── Client message handlers ───────────────────────────
 
     async def handle_start_game(self):
+        # A lobby opened before maintenance began is still connected.
+        if await sync_to_async(locked_out)(self.user):
+            await self.send_json({'type': 'error', 'message': 'Ocasia is down for maintenance.'})
+            return
+
         is_host = await sync_to_async(
             ClashParticipant.objects.filter(
                 room=self.room, user=self.user, is_host=True

@@ -10,6 +10,7 @@ from rest_framework.authtoken.models import Token
 from apps.accounts.models import User
 from apps.clash.consumers import ClashConsumer
 from apps.clash.models import ClashParticipant, ClashRoom
+from apps.dashboard.models import SystemSettings
 
 QUESTION = {"question": "Q", "options": ["a", "b", "c", "d"], "answer": "A"}
 
@@ -47,6 +48,15 @@ class GameTests(TestCase):
 
     async def scores(self):
         return [p.score async for p in ClashParticipant.objects.filter(room=self.room)]
+
+    async def test_a_game_cannot_be_started_during_maintenance(self):
+        await SystemSettings.objects.acreate(pk=1, maintenance_mode=True)
+        await ClashRoom.objects.filter(pk=self.room.pk).aupdate(status=ClashRoom.WAITING)
+        await ClashParticipant.objects.filter(user=self.users[0]).aupdate(is_host=True)
+
+        await self.consumer(self.users[0]).handle_start_game()
+
+        self.assertEqual((await ClashRoom.objects.aget(pk=self.room.pk)).status, ClashRoom.WAITING)
 
     async def test_answers_sent_together_are_all_kept(self):
         host = await self.start_question()

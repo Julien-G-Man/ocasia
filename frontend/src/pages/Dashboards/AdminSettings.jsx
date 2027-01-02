@@ -39,7 +39,12 @@ const SettingsTab = ({ settings, loading, saving, message, onSettingsChange, onM
     try {
       const result = await dashboardService.updateSystemSettings(formData);
       onSettingsChange(result.data);
-      onMessageChange({ ok: 'Settings saved successfully.', err: '' });
+      onMessageChange({
+        ok: result.data.maintenance_mode
+          ? 'Settings saved. Maintenance mode is ON: students are locked out, admins are not.'
+          : 'Settings saved.',
+        err: '',
+      });
     } catch (err) {
       onMessageChange({ ok: '', err: err?.detail || 'Failed to save settings.' });
     } finally {
@@ -57,17 +62,6 @@ const SettingsTab = ({ settings, loading, saving, message, onSettingsChange, onM
 
   return (
     <>
-      {message.err && (
-        <div className="db-card" style={{ background: '#fef2f2', borderLeft: '4px solid #dc2626', padding: '16px' }}>
-          <span style={{ color: '#dc2626' }}>{message.err}</span>
-        </div>
-      )}
-      {message.ok && (
-        <div className="db-card" style={{ background: '#f0fdf4', borderLeft: '4px solid #16a34a', padding: '16px' }}>
-          <span style={{ color: '#16a34a' }}>{message.ok}</span>
-        </div>
-      )}
-
       <form onSubmit={handleSave}>
         <div className="db-card">
           <h2>General</h2>
@@ -152,10 +146,12 @@ const SettingsTab = ({ settings, loading, saving, message, onSettingsChange, onM
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: '12px' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px' }}>
           <button type="submit" className="db-btn db-btn-primary" disabled={saving}>
             {saving ? 'Saving...' : 'Save Settings'}
           </button>
+          {message.ok && <span role="status" style={{ color: '#16a34a' }}>{message.ok}</span>}
+          {message.err && <span role="alert" style={{ color: '#dc2626' }}>{message.err}</span>}
         </div>
       </form>
     </>
