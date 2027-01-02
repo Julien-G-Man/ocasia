@@ -62,6 +62,7 @@ export default function FlashcardCreate() {
 
   const fileRef = useRef(null);
   const topicIsOwn = useRef(false); // picked or typed by the user, so a file name must not replace it
+  const customIsOwn = useRef(false); // typed, so it stays the user's when "Other" is picked again
 
   useEffect(() => {
     if (!isAuthenticated) navigate("/auth/login");
@@ -102,6 +103,7 @@ export default function FlashcardCreate() {
       setActiveTab("textContent");
       if (!topicIsOwn.current) {
         setSubject("Other");
+        customIsOwn.current = false;
         setCustomSubject(topicFromFile(file.name));
       }
     } catch (err) {
@@ -227,14 +229,14 @@ export default function FlashcardCreate() {
                 <h2>Your deck</h2>
                 <label className="st-field">
                   <span>Subject</span>
-                  <select className="st-input" value={subject} onChange={(e) => { topicIsOwn.current = !["", "Other"].includes(e.target.value); setSubject(e.target.value); }}>
+                  <select className="st-input" value={subject} onChange={(e) => { topicIsOwn.current = e.target.value === "Other" ? customIsOwn.current : e.target.value !== ""; setSubject(e.target.value); }}>
                     <option value="">Select a subject</option>
                     {SUBJECT_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
                   </select>
                 </label>
                 {subject === "Other" && (
                   <input className="st-input" style={{ marginTop: 10 }} aria-label="Your subject"
-                    value={customSubject} onChange={(e) => { topicIsOwn.current = e.target.value !== ""; setCustomSubject(e.target.value); }} placeholder="Your subject" />
+                    value={customSubject} onChange={(e) => { topicIsOwn.current = customIsOwn.current = e.target.value !== ""; setCustomSubject(e.target.value); }} placeholder="Your subject" />
                 )}
                 <div className="st-field">
                   <span>Number of cards</span>

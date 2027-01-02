@@ -125,7 +125,7 @@ class MaterialService:
             raise MaterialError('Permission denied.', 403)
 
         # The file goes first: if storage fails, the material stays and can be deleted again.
-        if not self.remove_file(material):
+        if not self.remove_file(material, deleting=[material.id]):
             raise MaterialError('Could not delete the file. Please try again.', 502)
 
         material.delete()
@@ -133,8 +133,15 @@ class MaterialService:
         logger.info('Material %s deleted by %s', material_id, self.user.email)
 
     @staticmethod
-    def remove_file(material: Material) -> bool:
-        """Delete a material's file from storage. False if storage failed."""
+    def remove_file(material: Material, deleting: list) -> bool:
+        """Delete a material's file from storage. False if storage failed.
+
+        ``deleting`` holds the ids being removed; a file that any other material uses is kept.
+        """
+        key = _stored_key(material.file_url)
+        others = Material.objects.exclude(id__in=deleting).values_list('file_url', flat=True)
+        if key and any(_stored_key(url) == key for url in others):
+            return True
         try:
             _delete_file(material.file_url)
         except Exception:
@@ -156,10 +163,13 @@ class MaterialService:
         orphans = sorted(key for key, written in stored.items() if key not in referenced and written < cutoff)
 
         if delete and orphans:
+            on_cloudinary = os.getenv('STORAGE_BACKEND') == 'cloudinary'
+            # Without a named environment, uploads from every such machine share one folder.
+            if on_cloudinary and not os.getenv('ENVIRONMENT'):
+                raise MaterialError('Set ENVIRONMENT to this database\'s own storage folder; nothing was deleted.')
             # If the database knows none of these files, it is probably the wrong database for this storage.
             if not referenced & stored.keys():
                 raise MaterialError('No material points to any stored file. Check the database; nothing was deleted.')
-            on_cloudinary = os.getenv('STORAGE_BACKEND') == 'cloudinary'
             for key in orphans:
                 _delete_key(key, on_cloudinary)
                 logger.info('Deleted orphaned material file %s', key)

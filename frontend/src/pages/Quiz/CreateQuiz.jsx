@@ -59,6 +59,7 @@ const CreateQuiz = () => {
     const fileInputRef = useRef(null);
     // Set once the user picks or types a subject, so a file name does not replace it.
     const topicIsOwn = useRef(Boolean(prefill.subject || subjectParam));
+    const customIsOwn = useRef(false); // typed, so it stays the user's when "Other" is picked again
 
     useEffect(() => {
         if (!isLoading && !isAuthenticated) navigate('/auth/login');
@@ -86,7 +87,7 @@ const CreateQuiz = () => {
 
     const handleSubjectChange = (e) => {
         const val = e.target.value;
-        topicIsOwn.current = val !== '' && val !== 'Other';
+        topicIsOwn.current = val === 'Other' ? customIsOwn.current : val !== '';
         setSubject(val);
         setIsOtherSelected(val === 'Other');
     };
@@ -133,6 +134,7 @@ const CreateQuiz = () => {
                 if (!topicIsOwn.current) {
                     setSubject('Other');
                     setIsOtherSelected(true);
+                    customIsOwn.current = false;
                     setCustomSubject(topicFromFile(fileName));
                 }
                 showToast('Text extracted successfully!', 'success');
@@ -202,6 +204,7 @@ const CreateQuiz = () => {
     const handleClear = () => {
         if (window.confirm('Clear all fields?')) {
             topicIsOwn.current = false;
+            customIsOwn.current = false;
             setSubject(''); setCustomSubject(''); setIsOtherSelected(false);
             setStudyText(''); setFileNameDisplay('');
             setSourceFilename('');
@@ -301,7 +304,7 @@ const CreateQuiz = () => {
                             {isOtherSelected && (
                                 <input type="text" className="st-input" style={{ marginTop: 10 }} autoFocus
                                     aria-label="Your subject" placeholder="e.g. Quantum mechanics"
-                                    value={customSubject} onChange={e => { topicIsOwn.current = e.target.value !== ''; setCustomSubject(e.target.value); }} />
+                                    value={customSubject} onChange={e => { topicIsOwn.current = customIsOwn.current = e.target.value !== ''; setCustomSubject(e.target.value); }} />
                             )}
 
                             <div className="st-grid" style={{ marginTop: 18 }}>

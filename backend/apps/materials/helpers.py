@@ -1,5 +1,6 @@
 import os
 import logging
+import re
 import time
 from datetime import datetime
 from urllib.parse import unquote, urlparse
@@ -134,13 +135,11 @@ def _extract_cloudinary_public_id(file_url: str) -> str:
 
         tail = path[marker_idx + len(marker):]  # upload/v177.../public_id
         parts = [p for p in tail.split('/') if p]
-        if len(parts) < 3:
-            return ''
-
-        # Drop delivery type + version segment, keep remaining as public_id
-        # parts[0] -> upload/authenticated/private
-        # parts[1] -> v123...
-        public_id = '/'.join(parts[2:])
+        # parts[0] is the delivery type (upload/authenticated/private), then an optional v123... version.
+        parts = parts[1:]
+        if parts and re.fullmatch(r'v\d+', parts[0]):
+            parts = parts[1:]
+        public_id = '/'.join(parts)
         return public_id
     except Exception:
         logger.exception('Failed to parse Cloudinary public_id from URL')

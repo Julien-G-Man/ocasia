@@ -1,4 +1,6 @@
 from django.contrib import admin, messages
+from django.http import HttpResponseRedirect
+from django.urls import reverse
 
 from .models import Material
 from .services import MaterialService
@@ -25,20 +27,30 @@ class MaterialAdmin(admin.ModelAdmin):
         MaterialService.forget_cached_lists()
 
     def delete_model(self, request, obj):
-        self._remove_file(request, obj)
+        if not self._remove_file(request, obj, deleting=[obj.id]):
+            request.file_kept = True
+            return
         super().delete_model(request, obj)
         MaterialService.forget_cached_lists()
 
     def delete_queryset(self, request, queryset):
-        for obj in queryset:
-            self._remove_file(request, obj)
-        super().delete_queryset(request, queryset)
+        ids = [obj.id for obj in queryset]
+        removed = [obj.id for obj in queryset if self._remove_file(request, obj, deleting=ids)]
+        super().delete_queryset(request, queryset.filter(id__in=removed))
         MaterialService.forget_cached_lists()
 
-    def _remove_file(self, request, obj):
-        if not MaterialService.remove_file(obj):
+    def response_delete(self, request, obj_display, obj_id):
+        # Skips Django's "deleted successfully" message when the material was kept.
+        if getattr(request, 'file_kept', False):
+            return HttpResponseRedirect(reverse('admin:materials_material_changelist'))
+        return super().response_delete(request, obj_display, obj_id)
+
+    def _remove_file(self, request, obj, deleting) -> bool:
+        removed = MaterialService.remove_file(obj, deleting)
+        if not removed:
             self.message_user(
                 request,
-                f'The file of "{obj.title}" is still in storage; clean_orphaned_material_files can remove it.',
-                messages.WARNING,
+                f'"{obj.title}" was not deleted because its file could not be removed. Please try again.',
+                messages.ERROR,
             )
+        return removed

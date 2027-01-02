@@ -16,33 +16,45 @@ except Exception:  # optional dependency
 def clean_text(text: str) -> str:
     """Remove the control characters extraction leaves behind, keeping lines and symbols as they are."""
     # Some PDFs yield null characters, which DRF and Postgres both refuse.
-    text = (text or "").replace("\x00", "").replace("\r\n", "\n").replace("\r", "\n")
-    text = "".join(ch if ch in "\n\t" or ch.isprintable() else " " for ch in text)
+    # A soft hyphen only marks where a word may break, so it is dropped rather than spaced.
+    text = (text or "").replace("\x00", "").replace("\u00ad", "").replace("\r\n", "\n").replace("\r", "\n")
+    # The zero-width joiners aren't "printable", but some scripts and emoji need them.
+    text = "".join(ch if ch in "\n\t\u200c\u200d" or ch.isprintable() else " " for ch in text)
     return re.sub(r"\n{3,}", "\n\n", text).strip()
 
 
-def _pypdf_text(data: bytes) -> str:
-    return "\n".join(page.extract_text() or "" for page in PyPDF2.PdfReader(io.BytesIO(data)).pages)
+def _pypdf_pages(data: bytes):
+    for page in PyPDF2.PdfReader(io.BytesIO(data)).pages:
+        yield page.extract_text() or ""
 
 
-def _pdfplumber_text(data: bytes) -> str:
+def _pdfplumber_pages(data: bytes):
     with pdfplumber.open(io.BytesIO(data)) as pdf:
-        return "\n".join(page.extract_text() or "" for page in pdf.pages)
+        for page in pdf.pages:
+            yield page.extract_text() or ""
 
 
 def extract_pdf_text(data: bytes, *, prefer_pdfplumber: bool = False) -> str:
-    """Try one PDF reader, then the other if it finds nothing. "" if neither can read the file."""
-    readers = [_pypdf_text] + ([_pdfplumber_text] if pdfplumber else [])
+    """Try one PDF reader, then the other if it finds nothing. "" if neither can read the file.
+
+    If both fail part way through, the pages read before the failure are returned.
+    """
+    readers = [_pypdf_pages] + ([_pdfplumber_pages] if pdfplumber else [])
     if prefer_pdfplumber:
         readers.reverse()
+    partial = ""
     for reader in readers:
+        pages = []
         try:
-            text = clean_text(reader(data))
+            for text in reader(data):
+                pages.append(text)
         except Exception:
+            partial = partial or clean_text("\n".join(pages))
             continue
+        text = clean_text("\n".join(pages))
         if text:
             return text
-    return ""
+    return partial
 
 
 def extract_file_text(file) -> str:

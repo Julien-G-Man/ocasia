@@ -15,7 +15,8 @@ class AnonymousFeedbackTests(APITestCase):
         cache.clear()
 
     def test_a_visitor_can_rate_and_change_the_rating(self):
-        self.client.post(URL, {"rating": 2}, format="json")
+        first = self.client.post(URL, {"rating": 2}, format="json")
+        self.assertEqual((first.status_code, QuizExperienceRating.objects.get().rating), (200, 2))
         saved = self.client.post(URL, {"rating": 5}, format="json")
 
         self.assertEqual((saved.status_code, saved.data["total_ratings"]), (200, 1))
