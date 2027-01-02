@@ -1,50 +1,118 @@
-import React from "react";
+import React, { useState } from "react";
+import { Link } from "react-router-dom";
 
-export default function AboutSection({ visible }) {
+const SUBJECTS = [
+  {
+    name: "Science",
+    question: "You throw a ball straight up. At the very top, what is its acceleration?",
+    options: [
+      { text: "Zero, because it has stopped", reply: "Suppose nothing were accelerating it there. It isn't moving, so what would it do next?" },
+      { text: "9.8 m/s² downward", correct: true, reply: "Yes. It stops for an instant, but gravity never switches off, so its velocity is still changing." },
+      { text: "9.8 m/s² upward", reply: "Watch its velocity. Just before the top it is slowing down, so which way is the change?" },
+    ],
+  },
+  {
+    name: "Business",
+    question: "A company made a profit this year but has run out of cash. How is that possible?",
+    options: [
+      { text: "It isn't. Profit means there is cash", reply: "Say it sells on credit and the customer pays next year. Is that a sale this year? Is the money in the bank?" },
+      { text: "Its profit must be calculated wrongly", reply: "Suppose every figure is right. Can a sale be recorded before the customer has paid?" },
+      { text: "Credit sales count before they are paid", correct: true, reply: "Yes. Profit records a sale when it is earned, but cash only moves when someone pays." },
+    ],
+  },
+  {
+    name: "Health",
+    question: "Which vessels carry oxygen-rich blood back to the heart?",
+    options: [
+      { text: "Pulmonary veins", correct: true, reply: "Yes. Veins carry blood towards the heart, and these come straight from the lungs." },
+      { text: "Pulmonary arteries", reply: "An artery is named for where it goes, not what it carries. Which way do these flow?" },
+      { text: "The venae cavae", reply: "They do bring blood back, but from where? Has that blood been through the lungs yet?" },
+    ],
+  },
+];
+
+const STEPS = [
+  ["Practise", "Sit the question before you feel ready."],
+  ["Understand", "Get it wrong and you're asked a better question, not handed the answer."],
+  ["Remember", "It comes back just as it starts to fade."],
+];
+
+/** One real question, so a visitor learns something before signing up. The replies are written here. */
+export default function AboutSection({ user }) {
+  const [subject, setSubject] = useState(SUBJECTS[0]);
+  const [picked, setPicked] = useState(null);
+  const solved = Boolean(picked?.correct);
+  const step = solved ? 2 : picked ? 1 : 0;
+
+  const choose = (next) => {
+    setSubject(next);
+    setPicked(null);
+  };
+
   return (
-    <section id="about" className="principles-section">
+    <section id="about" className="home-section home-section--white">
       <div className="container">
-        {visible && (
-          <div className="principles-grid">
-            <div className="principle-card anim-left">
-              <img
-                src="/assets/highfive-with-teacher.jpg"
-                alt="About Ocasia"
-              />
-              <div className="principle-icon">Born at KNUST · Built for the world</div>
+        <h2 className="home-statement" data-reveal>
+          Think you know it? Try one.
+        </h2>
+        <div className="learn-split">
+          <ol className="learn-steps" data-reveal>
+            {STEPS.map(([title, text], i) => (
+              <li key={title} aria-current={i === step ? "step" : undefined}>
+                <h3>{title}</h3>
+                <p>{text}</p>
+              </li>
+            ))}
+          </ol>
+
+          <div className="learn-card" data-reveal>
+            <div className="learn-subjects" role="group" aria-label="Choose a subject">
+              {SUBJECTS.map((item) => (
+                <button key={item.name} type="button" aria-pressed={item === subject} onClick={() => choose(item)}>
+                  {item.name}
+                </button>
+              ))}
+            </div>
+            <p className="learn-question">{subject.question}</p>
+            <div className="learn-options">
+              {subject.options.map((option) => (
+                <button
+                  key={option.text}
+                  type="button"
+                  className={picked === option ? (option.correct ? "is-right" : "is-wrong") : undefined}
+                  aria-pressed={picked === option}
+                  disabled={solved && picked !== option}
+                  onClick={() => setPicked(option)}
+                >
+                  {option.text}
+                </button>
+              ))}
             </div>
 
-            <div className="principle-card principle-text anim-right anim-d2">
-              <p className="about-label">ABOUT OCASIA</p>
-              <h3>
-                Built for students who want to{" "}
-                <span className="brand-highlight-text">actually learn</span>
-              </h3>
-              <p>
-                Ocasia was built by students at KNUST who lived the pressure —
-                guesswork, late nights, the fear of not being ready. We built
-                the tools we wished we had.
-              </p>
-              <p>
-                We believe studying should be intentional, not panicked.
-                Not about cramming and hoping — about knowing your material
-                and walking into every exam confident.
-              </p>
-              <p className="brand-tagline-line">
-                Starting from Africa.{" "}
-                <span className="brand-highlight-text">Built for every student, everywhere.</span>
-              </p>
-              <div className="hero-btns about-btns">
-                <a href="/auth/signup" className="hero-btn primary">
-                  Start for Free →
-                </a>
-                <a href="#features" className="hero-btn secondary">
-                  See What We Offer
-                </a>
-              </div>
+            <div className="learn-reply" aria-live="polite">
+              {picked ? (
+                <p key={picked.text}>
+                  <strong>Socrates</strong>
+                  {picked.reply}
+                </p>
+              ) : (
+                <p className="learn-prompt">Pick one. A wrong answer is fine.</p>
+              )}
             </div>
+
+            {solved && (
+              <div className="learn-after">
+                <p>Save it as a flashcard and it returns tomorrow, then six days later, then further apart.</p>
+                <div className="home-btns">
+                  <Link to={user ? "/flashcards" : "/auth/signup"} className="home-btn home-btn--blue">
+                    {user ? "Open flashcards" : "Start free"}
+                  </Link>
+                  <button type="button" className="learn-again" onClick={() => setPicked(null)}>Try again</button>
+                </div>
+              </div>
+            )}
           </div>
-        )}
+        </div>
       </div>
     </section>
   );
