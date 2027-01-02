@@ -131,18 +131,21 @@ const MyMaterials = () => {
                         {material.file_size_display ? ` · ${material.file_size_display}` : ''}
                         {` · ${material.download_count ?? 0} downloads`}
                         {` · ${new Date(material.created_at).toLocaleDateString()}`}
+                        {!material.is_active && ' · Removed from the library'}
                       </span>
                     </div>
                     <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
-                      <button
-                        className="db-btn db-btn-ghost db-btn-sm"
-                        onClick={() => handleDownload(material)}
-                        disabled={downloading === material.id}
-                      >
-                        {downloading === material.id
-                          ? <FontAwesomeIcon icon={faSpinner} spin />
-                          : <FontAwesomeIcon icon={faDownload} />}
-                      </button>
+                      {material.is_active && (
+                        <button
+                          className="db-btn db-btn-ghost db-btn-sm"
+                          onClick={() => handleDownload(material)}
+                          disabled={downloading === material.id}
+                        >
+                          {downloading === material.id
+                            ? <FontAwesomeIcon icon={faSpinner} spin />
+                            : <FontAwesomeIcon icon={faDownload} />}
+                        </button>
+                      )}
                       <button
                         className="db-btn db-btn-danger db-btn-sm"
                         onClick={() => handleDelete(material.id)}

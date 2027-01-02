@@ -1,14 +1,20 @@
-"""Soft-deleted materials and counting downloads."""
+"""Soft-deleted materials, deleting files from storage, and counting downloads."""
 
+import os
+import tempfile
 from unittest import mock
 
 from django.core.cache import cache
+from django.core.files.base import ContentFile
+from django.core.files.storage import default_storage
 from django.test import override_settings
 from rest_framework.test import APITestCase
 
 from apps.accounts.models import User
 from apps.materials.models import Material
 from apps.materials.services import MaterialService
+
+CLOUD_URL = "https://res.cloudinary.com/demo/raw/upload/v17/lamla/dev/materials/2/my%20notes_ab1.pdf"
 
 
 def make_material(user, file_url="https://files.example/notes.pdf", **extra):
@@ -39,6 +45,40 @@ class SoftDeletedTests(APITestCase):
         self.client.force_authenticate(self.user)
 
         self.assertEqual(self.client.delete(f"/api/materials/{self.material.id}/delete/").status_code, 204)
+
+
+@override_settings(SECURE_SSL_REDIRECT=False)
+class StoredFileTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+        self.user = User.objects.create_user(email="ama@example.com", username="ama")
+        self.client.force_authenticate(self.user)
+
+    def delete(self, material):
+        return self.client.delete(f"/api/materials/{material.id}/delete/")
+
+    def test_deleting_removes_a_local_file(self):
+        with tempfile.TemporaryDirectory() as media, override_settings(MEDIA_ROOT=media):
+            path = default_storage.save("materials/1/notes.pdf", ContentFile(b"%PDF"))
+            material = make_material(self.user, file_url=f"/media/{path}")
+
+            self.assertEqual(self.delete(material).status_code, 204)
+            self.assertFalse(os.path.exists(os.path.join(media, path)))
+
+    @mock.patch("cloudinary.uploader.destroy", return_value={"result": "ok"})
+    def test_deleting_removes_a_cloudinary_file(self, destroy):
+        self.assertEqual(self.delete(make_material(self.user, file_url=CLOUD_URL)).status_code, 204)
+
+        destroy.assert_called_once_with(
+            "lamla/dev/materials/2/my notes_ab1.pdf", resource_type="raw", invalidate=True,
+        )
+
+    @mock.patch("cloudinary.uploader.destroy", side_effect=RuntimeError("storage is down"))
+    def test_the_material_is_kept_if_its_file_cannot_be_removed(self, _destroy):
+        material = make_material(self.user, file_url=CLOUD_URL)
+
+        self.assertEqual(self.delete(material).status_code, 502)
+        self.assertTrue(Material.objects.filter(id=material.id).exists())
 
 
 class DownloadCountTests(APITestCase):

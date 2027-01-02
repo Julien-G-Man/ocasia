@@ -1,14 +1,25 @@
 """Library business logic and database access; the views only deal with HTTP."""
 
 import logging
+import os
+from datetime import timedelta
 
 import httpx
 from django.core.cache import cache
 from django.db.models import F, Q
+from django.utils import timezone
 
 from apps.core.shared.extraction import extract_pdf_text
 
-from .helpers import SUBJECT_CHOICES, _cloudinary_candidate_urls, _upload_file
+from .helpers import (
+    SUBJECT_CHOICES,
+    _cloudinary_candidate_urls,
+    _delete_file,
+    _delete_key,
+    _list_stored_files,
+    _stored_key,
+    _upload_file,
+)
 from .models import Material
 from .serializers import MaterialSerializer
 
@@ -16,6 +27,8 @@ logger = logging.getLogger(__name__)
 
 PAGE_SIZE = 12
 MATERIALS_CACHE_TTL = 300  # 5 minutes
+# An upload stores its file before its row exists, so newer files are not yet orphans.
+ORPHAN_MIN_AGE = timedelta(hours=1)
 
 SUBJECT_LABEL_MAP = {s['value']: s['label'] for s in SUBJECT_CHOICES}
 
@@ -103,7 +116,7 @@ class MaterialService:
         return MaterialSerializer(material).data
 
     def delete(self, material_id: int) -> None:
-        """Only the uploader or an admin may delete."""
+        """Remove a material and its file. Only the uploader or an admin may delete."""
         material = _get_material(material_id, include_hidden=True)
 
         is_owner = material.uploaded_by_id == self.user.id
@@ -111,9 +124,46 @@ class MaterialService:
         if not (is_owner or is_admin):
             raise MaterialError('Permission denied.', 403)
 
+        # The file goes first: if storage fails, the material stays and can be deleted again.
+        if not self.remove_file(material):
+            raise MaterialError('Could not delete the file. Please try again.', 502)
+
         material.delete()
         _bust_cache()
         logger.info('Material %s deleted by %s', material_id, self.user.email)
+
+    @staticmethod
+    def remove_file(material: Material) -> bool:
+        """Delete a material's file from storage. False if storage failed."""
+        try:
+            _delete_file(material.file_url)
+        except Exception:
+            logger.exception('Could not delete the file of material %s: %s', material.id, material.file_url)
+            return False
+        return True
+
+    @staticmethod
+    def forget_cached_lists() -> None:
+        """Call after changing materials outside this service."""
+        _bust_cache()
+
+    @staticmethod
+    def orphaned_files(delete: bool = False) -> list:
+        """Stored files that no material points to, including soft-deleted ones."""
+        stored = _list_stored_files()
+        referenced = {_stored_key(url) for url in Material.objects.values_list('file_url', flat=True)}
+        cutoff = timezone.now() - ORPHAN_MIN_AGE
+        orphans = sorted(key for key, written in stored.items() if key not in referenced and written < cutoff)
+
+        if delete and orphans:
+            # If the database knows none of these files, it is probably the wrong database for this storage.
+            if not referenced & stored.keys():
+                raise MaterialError('No material points to any stored file. Check the database; nothing was deleted.')
+            on_cloudinary = os.getenv('STORAGE_BACKEND') == 'cloudinary'
+            for key in orphans:
+                _delete_key(key, on_cloudinary)
+                logger.info('Deleted orphaned material file %s', key)
+        return orphans
 
     @staticmethod
     def download(material_id: int) -> str:
