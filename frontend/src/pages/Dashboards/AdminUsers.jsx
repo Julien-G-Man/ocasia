@@ -5,8 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { dashboardService } from '../../services/dashboard';
 import { getApiErrorMessage } from '../../services/api';
 import './AdminDashboard.css';
-
-const nfmt = (v) => (typeof v === 'number' ? v.toLocaleString() : (v ?? '0'));
+import { nfmt } from '../../utils/format';
 
 export default function AdminUsers() {
   const navigate = useNavigate();

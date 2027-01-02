@@ -6,18 +6,7 @@ import AdminAppShell from '../../components/AppShell/AdminAppShell';
 import { useAuth } from '../../context/AuthContext';
 import { dashboardService } from '../../services/dashboard';
 import './AdminDashboard.css';
-
-const nfmt = (v) => (typeof v === 'number' ? v.toLocaleString() : (v ?? '0'));
-
-const formatRelativeTime = (isoDate) => {
-  const dt = new Date(isoDate);
-  if (Number.isNaN(dt.getTime())) return '';
-  const secs = Math.floor((Date.now() - dt.getTime()) / 1000);
-  if (secs < 60) return 'just now';
-  if (secs < 3600) return `${Math.floor(secs / 60)}m ago`;
-  if (secs < 86400) return `${Math.floor(secs / 3600)}h ago`;
-  return `${Math.floor(secs / 86400)}d ago`;
-};
+import { nfmt, formatRelativeTime } from '../../utils/format';
 
 export default function AdminRatings() {
   const navigate = useNavigate();

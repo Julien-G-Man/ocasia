@@ -6,6 +6,7 @@ import { dashboardService } from '../../services/dashboard';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faChartBar } from '@fortawesome/free-solid-svg-icons';
 import './AdminDashboard.css';
+import { formatRelativeTime } from '../../utils/format';
 
 const PERIOD_OPTIONS = [
   { id: 'day', label: '24 Hours' },
@@ -22,16 +23,6 @@ const typeLabel = {
   chat: 'Chats',
   material: 'Materials',
   clash: 'Clashes',
-};
-
-const formatRelativeTime = (isoDate) => {
-  const dt = new Date(isoDate);
-  if (Number.isNaN(dt.getTime())) return '';
-  const seconds = Math.floor((Date.now() - dt.getTime()) / 1000);
-  if (seconds < 60) return 'just now';
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
-  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
-  return `${Math.floor(seconds / 86400)}d ago`;
 };
 
 const AdminActivity = () => {

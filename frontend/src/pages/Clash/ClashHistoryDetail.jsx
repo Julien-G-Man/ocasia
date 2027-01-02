@@ -5,6 +5,7 @@ import "./Clash.css";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faCheck } from "@fortawesome/free-solid-svg-icons";
 import Medal from "./Medal";
+import { formatDateTime } from "../../utils/format";
 
 const DJANGO_API_URL = import.meta.env.VITE_DJANGO_API_URL;
 
@@ -32,11 +33,6 @@ function medalClass(rank) {
   if (rank === 2) return "silver";
   if (rank === 3) return "bronze";
   return "";
-}
-
-function fmt(iso) {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
 
 export default function ClashHistoryDetail() {
@@ -108,7 +104,7 @@ export default function ClashHistoryDetail() {
           {room.difficulty.charAt(0).toUpperCase() + room.difficulty.slice(1)}
           {" · "}{room.num_questions} questions
           {" · "}{room.time_per_question}s per question
-          {" · "}{fmt(room.finished_at)}
+          {" · "}{formatDateTime(room.finished_at)}
         </p>
 
         {/* ── My result ── */}

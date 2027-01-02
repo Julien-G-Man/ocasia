@@ -18,18 +18,7 @@ import { useAuth } from '../../context/AuthContext';
 import RichTextRenderer from '../../utils/richTextRenderer';
 import './AdminDashboard.css';
 import { dashboardService } from '../../services/dashboard';
-
-const nfmt = (v) => (typeof v === 'number' ? v.toLocaleString() : (v ?? '0'));
-
-const formatRelativeTime = (isoDate) => {
-  const dt = new Date(isoDate);
-  if (Number.isNaN(dt.getTime())) return '';
-  const seconds = Math.floor((Date.now() - dt.getTime()) / 1000);
-  if (seconds < 60) return 'just now';
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
-  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
-  return `${Math.floor(seconds / 86400)}d ago`;
-};
+import { nfmt, formatRelativeTime } from '../../utils/format';
 
 const AnalyticsLineChart = ({ labels = [], series = {} }) => {
   const width = 920;

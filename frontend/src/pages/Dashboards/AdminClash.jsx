@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import AdminAppShell from '../../components/AppShell/AdminAppShell';
 import { useAuth } from '../../context/AuthContext';
 import './AdminDashboard.css';
+import { formatDateTime } from '../../utils/format';
 
 const DJANGO_API_URL = import.meta.env.VITE_DJANGO_API_URL;
 
@@ -11,13 +12,6 @@ const STATUS_BADGE = {
   active:   'db-badge-blue',
   finished: 'db-badge-green',
 };
-
-function fmt(iso) {
-  if (!iso) return '—';
-  return new Date(iso).toLocaleString(undefined, {
-    dateStyle: 'medium', timeStyle: 'short',
-  });
-}
 
 export default function AdminClash() {
   const navigate = useNavigate();
@@ -112,7 +106,7 @@ export default function AdminClash() {
                         {c.status}
                       </span>
                     </td>
-                    <td data-label="Created">{fmt(c.created_at)}</td>
+                    <td data-label="Created">{formatDateTime(c.created_at)}</td>
                     <td>
                       <button
                         className="db-btn db-btn-ghost db-btn-sm"

@@ -4,6 +4,7 @@ import AdminAppShell from '../../components/AppShell/AdminAppShell';
 import { useAuth } from '../../context/AuthContext';
 import './AdminDashboard.css';
 import Medal from "../Clash/Medal";
+import { formatDateTime } from '../../utils/format';
 
 const DJANGO_API_URL = import.meta.env.VITE_DJANGO_API_URL;
 
@@ -12,11 +13,6 @@ const STATUS_BADGE = {
   active:   'db-badge-blue',
   finished: 'db-badge-green',
 };
-
-function fmt(iso) {
-  if (!iso) return '—';
-  return new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-}
 
 function medalStyle(rank) {
   if (rank === 1) return { color: '#f5c400', fontWeight: 700 };
@@ -92,9 +88,9 @@ export default function AdminClashDetail() {
                 { label: 'Questions', value: room.num_questions },
                 { label: 'Time / Q', value: `${room.time_per_question}s` },
                 { label: 'Players', value: room.participants.length },
-                { label: 'Created', value: fmt(room.created_at) },
-                { label: 'Started', value: fmt(room.started_at) },
-                { label: 'Finished', value: fmt(room.finished_at) },
+                { label: 'Created', value: formatDateTime(room.created_at) },
+                { label: 'Started', value: formatDateTime(room.started_at) },
+                { label: 'Finished', value: formatDateTime(room.finished_at) },
               ].map(({ label, value, caps }) => (
                 <div key={label} className="db-card" style={{ padding: '16px 20px' }}>
                   <div style={{ fontSize: '0.75em', color: 'var(--text-secondary)', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{label}</div>
@@ -159,7 +155,7 @@ export default function AdminClashDetail() {
                                 ? <span className="db-badge db-badge-blue">Host</span>
                                 : <span style={{ color: 'var(--text-secondary)' }}>Player</span>}
                             </td>
-                            <td data-label="Joined">{fmt(p.joined_at)}</td>
+                            <td data-label="Joined">{formatDateTime(p.joined_at)}</td>
                           </tr>
                         );
                       })}
